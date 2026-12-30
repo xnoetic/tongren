@@ -1,0 +1,155 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { searchPoints, getMeridianPointIds, sideIndex } from '../../src/query.ts';
+import { meridianColor, MERIDIAN_META } from '../../src/palette.ts';
+import { buildStepRouteOverlay, LANDMARKS, resolveStepAnchor } from '../../src/landmarks.ts';
+import { createTourState, updateTour, ringFraction } from '../../src/tour.ts';
+import { pitchForMeridian } from '../../src/audio/chime.ts';
+import { pitchFor, VoiceDebounceScheduler } from '../../src/audio/model.ts';
+import { computeCardPlacement, computeViewOffset, pickClosestPoint } from '../../src/engine/math.ts';
+import { resolveTcmNode, nodeCentroid, specNeedsTcmData } from '../../src/tcm.ts';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const atlasPath = resolve(root, 'dist/atlas.json');
+const tcmPath = resolve(root, 'dist/atlas-tcm.json');
+const data = JSON.parse(readFileSync(atlasPath, 'utf8'));
+const tcm = JSON.parse(readFileSync(tcmPath, 'utf8'));
+
+test('dist/atlas.json 包含完整 20 条经脉、361 穴位与 309 循经序列', () => {
+  assert.equal(data.meridians.length, 20);
+  assert.equal(Object.keys(data.points).length, 361);
+  assert.equal(data.tour.length, 309);
+  for (const id of ['lu', 'li', 'st', 'sp', 'ht', 'si', 'bl', 'ki', 'pc', 'te', 'gb', 'lr', 'cv', 'gv', 'chong', 'dai', 'yinqiao', 'yangqiao', 'yinwei', 'yangwei']) {
+    assert.ok(data.meridians.some((m) => m.id === id), `缺少经脉 ${id}`);
+    assert.ok(MERIDIAN_META[id], `MERIDIAN_META 缺少经脉 ${id}`);
+  }
+});
+
+test('穴位搜索支持 WHO 编号、中文名与去声调拼音', () => {
+  assert.equal(searchPoints(data, 'ST36')[0]?.id, 'ST36');
+  assert.equal(searchPoints(data, '足三里')[0]?.id, 'ST36');
+  assert.equal(searchPoints(data, 'zusanli')[0]?.id, 'ST36');
+  assert.equal(searchPoints(data, '中府')[0]?.id, 'LU1');
+  assert.equal(searchPoints(data, '').length, 0);
+});
+
+test('明暗主题经脉调色表全覆盖 20 条经脉且明暗区分', () => {
+  for (const m of data.meridians) {
+    const dark = meridianColor(m.id, 'dark');
+    const light = meridianColor(m.id, 'light');
+    assert.match(dark, /^#[0-9a-f]{6}$/i);
+    assert.match(light, /^#[0-9a-f]{6}$/i);
+    assert.notEqual(dark, light, `${m.id} 明暗主题应有各自调色`);
+    assert.ok(getMeridianPointIds(m).length > 0);
+  }
+});
+
+test('丹道与中医受控关窍字典均可正确解析坐标与机位，并生成闭环河车路线', () => {
+  for (const [id, lm] of Object.entries(LANDMARKS)) {
+    const anchor = resolveStepAnchor(data, { label: lm.name, landmark: id }, 'left');
+    assert.ok(anchor, `关窍 ${id} 解析失败`);
+    assert.equal(anchor.position.length, 3);
+    assert.equal(anchor.view.position.length, 3);
+    assert.equal(anchor.view.target.length, 3);
+  }
+
+  const renduSteps = [
+    { id: 'd', label: '下丹田', landmark: 'lower-dantian' },
+    { id: 'w', label: '尾闾关', landmark: 'weilv' },
+    { id: 'j', label: '夹脊关', landmark: 'jiaji' },
+    { id: 'n', label: '泥丸宫', landmark: 'niwan' },
+  ];
+  const { overlay, stepToStation } = buildStepRouteOverlay(data, renduSteps, 'left', {
+    color: '#e8c66a',
+    style: 'flow',
+    loop: true,
+  });
+  assert.ok(overlay);
+  assert.equal(overlay.stations.length, 4);
+  assert.equal(overlay.links.length, 4, 'loop=true 应首尾闭合为 4 段');
+  assert.equal(stepToStation.size, 4);
+});
+
+test('循经状态机、五声音阶映射与语音去抖调度器正确', () => {
+  let st = createTourState(10);
+  st = updateTour(st, { type: 'PLAY' }, 3);
+  assert.equal(st.status, 'playing');
+  st = updateTour(st, { type: 'TICK', elapsedMs: 10000 }, 3);
+  assert.equal(st.index, 1);
+  st = updateTour(st, { type: 'TICK', elapsedMs: 10000 }, 3);
+  assert.equal(st.index, 2);
+  st = updateTour(st, { type: 'TICK', elapsedMs: 10000 }, 3);
+  assert.equal(st.status, 'completed');
+  assert.equal(ringFraction(5000, 10), 0.5);
+
+  const lu = data.meridians.find((m) => m.id === 'lu');
+  const li = data.meridians.find((m) => m.id === 'li');
+  assert.equal(pitchForMeridian(lu), pitchFor(lu));
+  assert.ok(pitchForMeridian(li) > pitchForMeridian(lu), '阳经频率应高于同五行阴经');
+
+  const sched = new VoiceDebounceScheduler(50);
+  const fired = [];
+  const first = sched.schedule('LU1', 1000, (pid) => fired.push(pid));
+  assert.equal(first.isDebounced, false);
+  assert.deepEqual(fired, ['LU1']);
+  const second = sched.schedule('LU2', 1010, (pid) => fired.push(pid));
+  assert.equal(second.isDebounced, true);
+  sched.cancel();
+});
+
+test('3D 拾取优先非遮挡穴位、卡片避让不出安全视口', () => {
+  const hit = pickClosestPoint(100, 100, [
+    { id: 'A', side: 'left', screenX: 101, screenY: 100, isOccluded: true },
+    { id: 'B', side: 'left', screenX: 106, screenY: 100, isOccluded: false },
+  ], 14);
+  assert.equal(hit?.id, 'B');
+
+  const off = computeViewOffset(1000, 800, { top: 0, right: 200, bottom: 0, left: 0 });
+  assert.equal(off.x, 100);
+
+  const card = computeCardPlacement(950, 40, 180, 70, 1000, 800, { top: 10, right: 10, bottom: 10, left: 10 });
+  assert.ok(card.cardLeft >= 18 && card.cardLeft + 180 <= 982);
+  assert.ok(card.cardTop >= 18 && card.cardTop + 70 <= 782);
+
+  assert.equal(sideIndex(data.points.CV4, 'right'), 0, '中线穴左右共用索引 0');
+  assert.equal(sideIndex(data.points.ST36, 'right'), 1, '双侧穴右侧取索引 1');
+});
+
+test('dist/atlas-tcm.json 包含完整经外奇穴、脏腑与体表骨度标志，节点解析与按需加载判断正确', () => {
+  assert.equal(Object.keys(tcm.extraPoints).length, 70);
+  assert.equal(Object.keys(tcm.organs).length, 27);
+  assert.equal(Object.keys(tcm.anatomy).length, 44);
+
+  const leftLi20 = resolveTcmNode(data, tcm, 'LI20', 'left');
+  const oppLi20 = resolveTcmNode(data, tcm, '-LI20', 'left');
+  assert.ok(leftLi20 && oppLi20);
+  assert.ok(leftLi20.positions[0][0] > 0 && oppLi20.positions[0][0] < 0, '对侧 -LI20 应在另一侧');
+
+  const ssc = resolveTcmNode(data, tcm, 'EX-SISHENCONG', 'left');
+  assert.ok(ssc && ssc.positions.length === 4);
+  const jiaji = resolveTcmNode(data, tcm, 'EX-XIONGJIAJI', 'left', 'both');
+  assert.ok(jiaji && jiaji.positions.length === 24, '胸夹脊双侧应为 24 穴');
+  assert.equal(nodeCentroid(ssc).position.length, 3);
+
+  const fei = resolveTcmNode(data, tcm, 'ORG:fei', 'left');
+  assert.ok(fei && fei.internal && fei.name === '肺');
+  const qianfaji = resolveTcmNode(data, tcm, 'ANAT:qianfaji', 'left');
+  assert.ok(qianfaji && !qianfaji.internal && qianfaji.positions.length === 1);
+
+  assert.equal(specNeedsTcmData({
+    meridians: ['lu'],
+    steps: [{ id: 's1', label: '肺经', points: ['LU1'], detail: 'd', quote: 'q' }],
+  }), false);
+  assert.equal(specNeedsTcmData({
+    meridians: [],
+    steps: [{ id: 's1', label: '四神聪', points: ['EX-SISHENCONG'], detail: 'd', quote: 'q' }],
+  }), true);
+  assert.equal(specNeedsTcmData({
+    meridians: [],
+    steps: [{ id: 's1', label: '骨度', brackets: [{ from: 'ANAT:qianfaji', to: 'ANAT:houfaji', label: '12寸' }], detail: 'd', quote: 'q' }],
+  }), true);
+});

@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>铜人 · Tongren — 三维经脉与内景引擎独立预览</title>
+  <link rel="stylesheet" href="/dist/meridian-viewer.css">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 400 1rem/1.65 var(--sans);
+    }
+    main {
+      max-width: 68rem;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+    }
+    header.demo-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 1rem;
+      padding-bottom: 1.25rem;
+      border-bottom: 1px solid var(--grid-line);
+      margin-bottom: 2rem;
+    }
+    header.demo-head h1 {
+      margin: 0;
+      font: 600 1.625rem/1.3 var(--serif);
+    }
+    header.demo-head p {
+      margin: 0.25rem 0 0;
+      color: var(--ink-2);
+      font-size: 0.875rem;
+    }
+    .demo-controls {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+    .demo-btn {
+      min-height: 2.25rem;
+      padding: 0 0.875rem;
+      border: 1px solid var(--control-line);
+      border-radius: 6px;
+      background: var(--paper);
+      color: var(--ink);
+      font: 400 0.875rem/1 var(--sans);
+      cursor: pointer;
+    }
+    .demo-btn:hover { border-color: var(--accent); color: var(--accent-text); }
+    section.demo-block { margin-bottom: 3rem; }
+    section.demo-block > h2 {
+      margin: 0 0 0.75rem;
+      font: 600 1.125rem/1.4 var(--serif);
+      color: var(--ink-2);
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="demo-head">
+      <div>
+        <h1>铜人 · Tongren</h1>
+        <p>三维人体经络、腧穴、经筋、皮部与丹道内景独立引擎预览（启用 361 穴语音播报，打开右上角「五音」试听）。</p>
+      </div>
+      <div class="demo-controls">
+        <button type="button" class="demo-btn" id="toggle-theme">切换明暗主题</button>
+      </div>
+    </header>
+
+    <section class="demo-block">
+      <h2>十二正经与丹道关窍</h2>
+      <div class="artifact" data-artifact="meridian" data-artifact-id="tongren-demo-1">
+        <div class="artifact-mount"></div>
+        <script type="application/json" class="artifact-spec">
+          {
+            "preset": "twelve",
+            "style": "realistic",
+            "meridians": ["lu", "li", "st", "sp", "ht", "si", "bl", "ki", "pc", "te", "gb", "lr", "cv", "gv"],
+            "focusMeridian": "lu",
+            "focusPoint": "LU1",
+            "view": "front",
+            "showInternal": true,
+            "showGuides": true,
+            "opacity": 0.72,
+            "disclaimer": "学习示意，不作取穴、诊疗或修炼依据。",
+            "steps": [
+              {
+                "id": "lu",
+                "label": "手太阴肺经",
+                "tag": "十二正经",
+                "meridians": ["lu"],
+                "points": ["LU1", "LU5", "LU7", "LU9", "LU11"],
+                "view": "front",
+                "showInternal": true,
+                "detail": "起于中焦，自中府出体表，沿上肢内侧前缘行至拇指桡侧端少商。",
+                "quote": "肺手太陰之脈，起於中焦，下絡大腸，還循胃口，上膈，屬肺……出大指之端。"
+              },
+              {
+                "id": "bl",
+                "label": "足太阳膀胱经",
+                "tag": "背部双侧线",
+                "meridians": ["bl"],
+                "points": ["BL1", "BL13", "BL23", "BL40", "BL60"],
+                "view": "back",
+                "showInternal": true,
+                "detail": "起于目内眦睛明，上额交巅，挟脊分为背部内侧线（1.5 寸）与外侧线（3 寸），下行至足小趾外侧至阴。",
+                "quote": "膀胱足太陽之脈，起於目內眥，上額交巔……俠脊抵腰中，入循膂，絡腎屬膀胱。"
+              },
+              {
+                "id": "dantian",
+                "label": "下丹田与后三关",
+                "tag": "丹道内景示意",
+                "meridians": ["cv", "gv"],
+                "points": ["CV6", "GV1", "GV10", "GV17", "GV20"],
+                "landmark": "lower-dantian",
+                "view": "left",
+                "showInternal": false,
+                "detail": "脐下下丹田与督脉尾闾、夹脊、玉枕后三关之空间位置示意。",
+                "quote": ""
+              }
+            ]
+          }
+        </script>
+        <div class="artifact-detail" hidden></div>
+      </div>
+    </section>
+
+    <section class="demo-block">
+      <h2>经筋、六经皮部与经外奇穴</h2>
+      <div class="artifact" data-artifact="meridian" data-artifact-id="tongren-demo-2">
+        <div class="artifact-mount"></div>
+        <script type="application/json" class="artifact-spec">
+          {
+            "mode": "cutaneous",
+            "style": "bronze",
+            "meridians": [],
+            "view": "front",
+            "opacity": 0.82,
+            "showLabels": true,
+            "disclaimer": "学习示意，不作取穴、诊疗或修炼依据。",
+            "steps": [
+              {
+                "id": "zones",
+                "label": "六经皮部体表分区",
+                "tag": "皮部着色",
+                "zones": ["taiyang", "yangming", "shaoyang", "taiyin", "shaoyin", "jueyin"],
+                "view": "front",
+                "detail": "十二皮部依六经分属体表，可旋转人偶通观正面、侧面与背面分区。",
+                "quote": "欲知皮部，以經脈為紀者，諸經皆然。"
+              },
+              {
+                "id": "sishencong",
+                "label": "四神聪与前后发际骨度",
+                "tag": "奇穴与弧线标尺",
+                "frame": "tight",
+                "view": "top",
+                "points": ["GV20", "EX-SISHENCONG"],
+                "brackets": [{ "from": "ANAT:qianfaji", "to": "ANAT:houfaji", "label": "前后发际 12寸", "style": "arc" }],
+                "detail": "四神聪位百会前后左右各 1 寸；前后发际正中直度 12 寸。",
+                "quote": ""
+              }
+            ]
+          }
+        </script>
+        <div class="artifact-detail" hidden></div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { mountAllMeridians } from '/dist/meridian-viewer.mjs';
+
+    const root = document.documentElement;
+    const btn = document.getElementById('toggle-theme');
+    btn.addEventListener('click', () => {
+      const dark = root.getAttribute('data-theme') === 'dark'
+        || (!root.getAttribute('data-theme') && matchMedia('(prefers-color-scheme: dark)').matches);
+      root.setAttribute('data-theme', dark ? 'light' : 'dark');
+    });
+
+    mountAllMeridians({
+      atlasUrl: '/dist/atlas.json',
+      tcmUrl: '/dist/atlas-tcm.json',
+      modelUrl: '/dist/body.glb',
+      voiceBaseUrl: '/assets/voice/',
+    });
+  </script>
+</body>
+</html>

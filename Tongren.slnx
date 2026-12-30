@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/dotnet/">
+    <Project Path="dotnet/Tongren/Tongren.csproj" />
+    <Project Path="dotnet/Tongren.Tests/Tongren.Tests.csproj" />
+  </Folder>
+</Solution>

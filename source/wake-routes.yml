@@ -1,0 +1,159 @@
+# 唤醒穴位路线页的手写源数据：scripts/data/build-routes.ts 读取，生成 public/data/wake-routes.json。
+# 站点、路线说明与段落提示照录练习笔记原文，不改写。穴位只写 WHO 编号，names 只用于构建期核对。
+# 体表部位的 probe 是在人体模型上取左侧体表点的参数（坐标系同 src/types.ts：Y 向上，正面 +Z，人体左侧 +X），
+# 右侧由构建脚本镜像后贴回体表。位置是示意，截图核对后可以只改这里的参数。
+version: 1
+title: 唤醒穴位
+source: 练习笔记（2026 年 1 月）
+# 与主站 atlas.json 的免责声明逐字相同（单测核对）
+disclaimer: 3D 路线与位置均为学习示意，不用于临床取穴或医疗判断。
+noteText: |-
+  唤醒穴位：2026年1月
+  一、明承力系统：自上而下按顺序唤醒。
+  天柱、身柱、脊中、八髎、府舍、冲门、气冲、承扶、地机、承山、大钟、脚后跟
+  二、府舍和四从穴：无须考虑顺序
+  府舍、足五里、曲泉、三阴交、丘墟
+  三、暗承力系统：按以下顺序唤醒
+  前：胯部、渊腋、肩峰、膻中、胯部
+  后下：渊腋+膺窗、肩峰、身柱、胯部
+  后上：气舍、大杼、天柱、后顶
+
+  另外，从渊腋上肩峰，以及从渊腋+膺窗上肩峰，都不要想路线具体怎么走，因为路线因人而异。只要想它们是连着的就可以了。
+  天柱两个穴位一起唤醒，有感觉后有两种处理方式：一起向上拉到后顶；或者同时聚拢到督脉合而为一后，再向上拉到后顶。
+  从气舍到大杼，也不要想路线具体怎么走。
+
+landmarks:
+  acromion:
+    name: 肩峰
+    description: 肩峰外端，肩膀最高处外侧的骨突
+    probe: { kind: near, point: [0.712, 1.779, -0.05] }
+    viewDistance: 2.4
+    # 镜头从前外侧略上方看（只沿法向会从正上方往下看，认不出是肩膀）；x 分量在右侧自动取反
+    viewFrom: [0.55, 0.45, 0.7]
+  hip:
+    name: 胯部
+    description: 髋外侧骨突，股骨大转子一带
+    probe: { kind: ray, origin: [1.2, -0.24, -0.03], direction: [-1, 0, 0] }
+    viewDistance: 2.4
+  heel:
+    name: 脚后跟
+    description: 足跟着地处
+    probe: { kind: ray, origin: [0.575, -3.2, -0.37], direction: [0, 1, 0] }
+    viewDistance: 1.8
+    # 镜头优先从后下方看（只沿法向会正对脚底，看不出是哪只脚的哪个部位）；x 分量在右侧自动取反
+    viewFrom: [0.15, -0.55, -1]
+
+# 语音文字（已做读音替换：髎读作辽）。id 与体表部位 id、多穴站的 clip 对应
+clips:
+  baliao: 八辽。
+  yuanye-yingchuang: 渊腋、膺窗。
+  acromion: 肩峰。
+  hip: 胯部。
+  heel: 脚后跟。
+
+groups:
+  - id: ming
+    name: 明承力系统
+    note: 自上而下按顺序唤醒。
+    color: '#4aa8ff'
+  - id: fushe
+    name: 府舍和四从穴
+    note: 无须考虑顺序
+    color: '#5ee6a8'
+  - id: an
+    name: 暗承力系统
+    note: 按以下顺序唤醒
+    color: '#c084fc'
+
+# facing：切换路线、重新开始时全身总览从哪一面看（front 正面 / back 背面）
+routes:
+  - id: ming
+    group: ming
+    name: 明承力系统
+    shortName: 明承力
+    ordered: true
+    facing: back
+    stations:
+      - { points: [BL10], names: [天柱], together: true, viewDistance: 1.6 }
+      - { points: [GV12], names: [身柱] }
+      - { points: [GV6], names: [脊中] }
+      - { name: 八髎, points: [BL31, BL32, BL33, BL34], names: [上髎, 次髎, 中髎, 下髎], clip: baliao, link: center, viewDistance: 2.0, viewFrom: [0, 0.2, -1] }
+      - { points: [SP13], names: [府舍] }
+      - { points: [SP12], names: [冲门] }
+      - { points: [ST30], names: [气冲] }
+      - { points: [BL36], names: [承扶] }
+      - { points: [SP8], names: [地机] }
+      - { points: [BL57], names: [承山] }
+      - { points: [KI4], names: [大钟] }
+      - { landmark: heel }
+
+  - id: fushe
+    group: fushe
+    name: 府舍和四从穴
+    shortName: 府舍四从
+    ordered: false
+    facing: front
+    stations:
+      - { points: [SP13], names: [府舍] }
+      - { points: [LR10], names: [足五里] }
+      - { points: [LR8], names: [曲泉] }
+      - { points: [SP6], names: [三阴交] }
+      - { points: [GB40], names: [丘墟] }
+
+  - id: an-front
+    group: an
+    name: 暗承力系统 · 前
+    shortName: 暗·前
+    ordered: true
+    facing: front
+    stations:
+      - { landmark: hip }
+      - { points: [GB22], names: [渊腋] }
+      - { landmark: acromion }
+      - { points: [CV17], names: [膻中] }
+      - { landmark: hip }
+    hints:
+      - from: 1
+        to: 2
+        text: 从渊腋上肩峰，以及从渊腋+膺窗上肩峰，都不要想路线具体怎么走，因为路线因人而异。只要想它们是连着的就可以了。
+
+  - id: an-back-lower
+    group: an
+    name: 暗承力系统 · 后下
+    shortName: 暗·后下
+    ordered: true
+    facing: back
+    stations:
+      - { name: '渊腋+膺窗', points: [GB22, ST16], names: [渊腋, 膺窗], clip: yuanye-yingchuang, viewDistance: 2.2 }
+      - { landmark: acromion }
+      - { points: [GV12], names: [身柱] }
+      - { landmark: hip }
+    hints:
+      - from: 0
+        to: 1
+        text: 从渊腋上肩峰，以及从渊腋+膺窗上肩峰，都不要想路线具体怎么走，因为路线因人而异。只要想它们是连着的就可以了。
+
+  - id: an-back-upper
+    group: an
+    name: 暗承力系统 · 后上
+    shortName: 暗·后上
+    ordered: true
+    facing: back
+    stations:
+      - { points: [ST11], names: [气舍] }
+      - { points: [BL11], names: [大杼] }
+      - { points: [BL10], names: [天柱], together: true, viewDistance: 1.6 }
+      - { points: [GV19], names: [后顶] }
+    hints:
+      - from: 0
+        to: 1
+        text: 从气舍到大杼，也不要想路线具体怎么走。
+      - from: 2
+        to: 3
+        text: 天柱两个穴位一起唤醒，有感觉后有两种处理方式：一起向上拉到后顶；或者同时聚拢到督脉合而为一后，再向上拉到后顶。
+    variants:
+      - from: 2
+        to: 3
+        options:
+          - { id: together, label: 一起向上拉到后顶 }
+          - { id: merge, label: 聚拢到督脉合而为一后，再向上拉到后顶, viaMidline: true }

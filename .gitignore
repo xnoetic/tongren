@@ -1,0 +1,8 @@
+node_modules/
+**/bin/
+**/obj/
+.cache/
+.DS_Store
+*.user
+*.suo
+*.log

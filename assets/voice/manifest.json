@@ -1,0 +1,1839 @@
+{
+  "voice": "zh-CN-XiaoxiaoNeural",
+  "rate": "-8%",
+  "points": {
+    "BL10": {
+      "file": "p/BL10.e805a1ab.mp3",
+      "text": "天柱。",
+      "ms": 1872
+    },
+    "BL1": {
+      "file": "p/BL1.6fba8403.mp3",
+      "text": "睛明。",
+      "ms": 1872
+    },
+    "BL13": {
+      "file": "p/BL13.d892e794.mp3",
+      "text": "肺输。",
+      "ms": 1872
+    },
+    "BL12": {
+      "file": "p/BL12.99d6380d.mp3",
+      "text": "风门。",
+      "ms": 1872
+    },
+    "BL11": {
+      "file": "p/BL11.25bfe9fe.mp3",
+      "text": "大杼。",
+      "ms": 1872
+    },
+    "BL14": {
+      "file": "p/BL14.ee24537e.mp3",
+      "text": "厥阴输。",
+      "ms": 1872
+    },
+    "BL15": {
+      "file": "p/BL15.4129eef8.mp3",
+      "text": "心输。",
+      "ms": 1872
+    },
+    "BL16": {
+      "file": "p/BL16.51d4596e.mp3",
+      "text": "督输。",
+      "ms": 1872
+    },
+    "BL17": {
+      "file": "p/BL17.043cfac5.mp3",
+      "text": "膈输。",
+      "ms": 1872
+    },
+    "BL18": {
+      "file": "p/BL18.7b4a7862.mp3",
+      "text": "肝输。",
+      "ms": 1872
+    },
+    "BL19": {
+      "file": "p/BL19.7c1351d0.mp3",
+      "text": "胆输。",
+      "ms": 1872
+    },
+    "BL22": {
+      "file": "p/BL22.a60e9f81.mp3",
+      "text": "三焦输。",
+      "ms": 1872
+    },
+    "BL23": {
+      "file": "p/BL23.63682a25.mp3",
+      "text": "肾输。",
+      "ms": 1872
+    },
+    "BL2": {
+      "file": "p/BL2.27e0979a.mp3",
+      "text": "攒竹。",
+      "ms": 1872
+    },
+    "BL21": {
+      "file": "p/BL21.1dc805ec.mp3",
+      "text": "胃输。",
+      "ms": 1872
+    },
+    "BL20": {
+      "file": "p/BL20.95413d6a.mp3",
+      "text": "脾输。",
+      "ms": 1872
+    },
+    "BL25": {
+      "file": "p/BL25.3565df77.mp3",
+      "text": "大肠输。",
+      "ms": 1872
+    },
+    "BL24": {
+      "file": "p/BL24.94b7a919.mp3",
+      "text": "气海输。",
+      "ms": 1872
+    },
+    "BL26": {
+      "file": "p/BL26.3ad135e2.mp3",
+      "text": "关元输。",
+      "ms": 1872
+    },
+    "BL27": {
+      "file": "p/BL27.4255ccd5.mp3",
+      "text": "小肠输。",
+      "ms": 1872
+    },
+    "BL29": {
+      "file": "p/BL29.bdad4c83.mp3",
+      "text": "中膂输。",
+      "ms": 1872
+    },
+    "BL31": {
+      "file": "p/BL31.6f979477.mp3",
+      "text": "上辽。",
+      "ms": 1872
+    },
+    "BL3": {
+      "file": "p/BL3.32574df4.mp3",
+      "text": "眉冲。",
+      "ms": 1872
+    },
+    "BL30": {
+      "file": "p/BL30.2b2f4fe8.mp3",
+      "text": "白环输。",
+      "ms": 1872
+    },
+    "BL28": {
+      "file": "p/BL28.e608f136.mp3",
+      "text": "膀胱输。",
+      "ms": 1872
+    },
+    "BL35": {
+      "file": "p/BL35.1b2b71d9.mp3",
+      "text": "会阳。",
+      "ms": 1872
+    },
+    "BL33": {
+      "file": "p/BL33.7db3d7b6.mp3",
+      "text": "中辽。",
+      "ms": 1872
+    },
+    "BL36": {
+      "file": "p/BL36.f6683a49.mp3",
+      "text": "承扶。",
+      "ms": 1872
+    },
+    "BL32": {
+      "file": "p/BL32.a4819ca0.mp3",
+      "text": "次辽。",
+      "ms": 1872
+    },
+    "BL34": {
+      "file": "p/BL34.0c76ef5a.mp3",
+      "text": "下辽。",
+      "ms": 1872
+    },
+    "BL37": {
+      "file": "p/BL37.cafc50ea.mp3",
+      "text": "殷门。",
+      "ms": 1872
+    },
+    "BL38": {
+      "file": "p/BL38.0c4b7953.mp3",
+      "text": "浮细。",
+      "ms": 1872
+    },
+    "BL41": {
+      "file": "p/BL41.b4b47c5d.mp3",
+      "text": "附分。",
+      "ms": 1872
+    },
+    "BL4": {
+      "file": "p/BL4.86038d48.mp3",
+      "text": "区差。",
+      "ms": 1872
+    },
+    "BL39": {
+      "file": "p/BL39.54279e3a.mp3",
+      "text": "委阳。",
+      "ms": 1872
+    },
+    "BL40": {
+      "file": "p/BL40.0d5345be.mp3",
+      "text": "委中。",
+      "ms": 1872
+    },
+    "BL44": {
+      "file": "p/BL44.c5e33aee.mp3",
+      "text": "神堂。",
+      "ms": 1872
+    },
+    "BL42": {
+      "file": "p/BL42.e93a41c1.mp3",
+      "text": "魄户。",
+      "ms": 1872
+    },
+    "BL43": {
+      "file": "p/BL43.dbbc29f7.mp3",
+      "text": "膏肓。",
+      "ms": 1872
+    },
+    "BL45": {
+      "file": "p/BL45.36f3577d.mp3",
+      "text": "意喜。",
+      "ms": 1872
+    },
+    "BL5": {
+      "file": "p/BL5.d92c6808.mp3",
+      "text": "五处。",
+      "ms": 1872
+    },
+    "BL46": {
+      "file": "p/BL46.553dc573.mp3",
+      "text": "膈关。",
+      "ms": 1872
+    },
+    "BL49": {
+      "file": "p/BL49.2a4cd914.mp3",
+      "text": "意舍。",
+      "ms": 1872
+    },
+    "BL47": {
+      "file": "p/BL47.e0446679.mp3",
+      "text": "魂门。",
+      "ms": 1872
+    },
+    "BL48": {
+      "file": "p/BL48.0c2b6681.mp3",
+      "text": "阳纲。",
+      "ms": 1872
+    },
+    "BL51": {
+      "file": "p/BL51.df19d1ab.mp3",
+      "text": "肓门。",
+      "ms": 1872
+    },
+    "BL50": {
+      "file": "p/BL50.76703a07.mp3",
+      "text": "胃仓。",
+      "ms": 1872
+    },
+    "BL52": {
+      "file": "p/BL52.f22fedad.mp3",
+      "text": "志室。",
+      "ms": 1872
+    },
+    "BL53": {
+      "file": "p/BL53.8c51676a.mp3",
+      "text": "胞肓。",
+      "ms": 1872
+    },
+    "BL54": {
+      "file": "p/BL54.cfd8bb9b.mp3",
+      "text": "秩边。",
+      "ms": 1872
+    },
+    "BL55": {
+      "file": "p/BL55.c425b840.mp3",
+      "text": "合阳。",
+      "ms": 1872
+    },
+    "BL56": {
+      "file": "p/BL56.ebd3bbc4.mp3",
+      "text": "承筋。",
+      "ms": 1872
+    },
+    "BL6": {
+      "file": "p/BL6.e963e552.mp3",
+      "text": "承光。",
+      "ms": 1872
+    },
+    "BL57": {
+      "file": "p/BL57.ce87b5bb.mp3",
+      "text": "承山。",
+      "ms": 1872
+    },
+    "BL58": {
+      "file": "p/BL58.7d8eb33e.mp3",
+      "text": "飞扬。",
+      "ms": 1872
+    },
+    "BL59": {
+      "file": "p/BL59.8e8d64ed.mp3",
+      "text": "跗阳。",
+      "ms": 1872
+    },
+    "BL60": {
+      "file": "p/BL60.796f8ffc.mp3",
+      "text": "昆仑。",
+      "ms": 1872
+    },
+    "BL61": {
+      "file": "p/BL61.b1871493.mp3",
+      "text": "仆餐。",
+      "ms": 1872
+    },
+    "BL62": {
+      "file": "p/BL62.87b832e7.mp3",
+      "text": "申脉。",
+      "ms": 1872
+    },
+    "BL63": {
+      "file": "p/BL63.f6f6eaac.mp3",
+      "text": "金门。",
+      "ms": 1872
+    },
+    "BL66": {
+      "file": "p/BL66.03571023.mp3",
+      "text": "足通谷。",
+      "ms": 1872
+    },
+    "BL7": {
+      "file": "p/BL7.9a3f62e8.mp3",
+      "text": "通天。",
+      "ms": 1872
+    },
+    "BL67": {
+      "file": "p/BL67.d5c2482a.mp3",
+      "text": "至阴。",
+      "ms": 1872
+    },
+    "BL64": {
+      "file": "p/BL64.cd50e5c3.mp3",
+      "text": "京骨。",
+      "ms": 1872
+    },
+    "BL65": {
+      "file": "p/BL65.f3a99983.mp3",
+      "text": "束骨。",
+      "ms": 1872
+    },
+    "CV10": {
+      "file": "p/CV10.0e96c271.mp3",
+      "text": "下脘。",
+      "ms": 1872
+    },
+    "CV11": {
+      "file": "p/CV11.50e29ba7.mp3",
+      "text": "建里。",
+      "ms": 1872
+    },
+    "CV1": {
+      "file": "p/CV1.e578e1c4.mp3",
+      "text": "会阴。",
+      "ms": 1872
+    },
+    "BL9": {
+      "file": "p/BL9.8812b237.mp3",
+      "text": "玉枕。",
+      "ms": 1872
+    },
+    "BL8": {
+      "file": "p/BL8.c07995b6.mp3",
+      "text": "络却。",
+      "ms": 1872
+    },
+    "CV13": {
+      "file": "p/CV13.ba26fa3e.mp3",
+      "text": "上脘。",
+      "ms": 1872
+    },
+    "CV14": {
+      "file": "p/CV14.35d0470e.mp3",
+      "text": "巨阙。",
+      "ms": 1872
+    },
+    "CV12": {
+      "file": "p/CV12.a04216c6.mp3",
+      "text": "中脘。",
+      "ms": 1872
+    },
+    "CV17": {
+      "file": "p/CV17.2db0cc23.mp3",
+      "text": "淡中。",
+      "ms": 1872
+    },
+    "CV15": {
+      "file": "p/CV15.ab26caf7.mp3",
+      "text": "鸠尾。",
+      "ms": 1872
+    },
+    "CV18": {
+      "file": "p/CV18.56ff8ef3.mp3",
+      "text": "玉堂。",
+      "ms": 1872
+    },
+    "CV19": {
+      "file": "p/CV19.0fb5aea4.mp3",
+      "text": "紫宫。",
+      "ms": 1872
+    },
+    "CV16": {
+      "file": "p/CV16.bb38a403.mp3",
+      "text": "中庭。",
+      "ms": 1872
+    },
+    "CV2": {
+      "file": "p/CV2.24663d97.mp3",
+      "text": "区骨。",
+      "ms": 1872
+    },
+    "CV20": {
+      "file": "p/CV20.85584376.mp3",
+      "text": "华盖。",
+      "ms": 1872
+    },
+    "CV24": {
+      "file": "p/CV24.ca4c6d91.mp3",
+      "text": "承浆。",
+      "ms": 1872
+    },
+    "CV3": {
+      "file": "p/CV3.0b2a2eab.mp3",
+      "text": "中极。",
+      "ms": 1872
+    },
+    "CV23": {
+      "file": "p/CV23.91799105.mp3",
+      "text": "廉泉。",
+      "ms": 1872
+    },
+    "CV21": {
+      "file": "p/CV21.f9096cad.mp3",
+      "text": "璇玑。",
+      "ms": 1872
+    },
+    "CV22": {
+      "file": "p/CV22.97d9aca3.mp3",
+      "text": "天突。",
+      "ms": 1872
+    },
+    "CV4": {
+      "file": "p/CV4.154608ba.mp3",
+      "text": "关元。",
+      "ms": 1872
+    },
+    "CV5": {
+      "file": "p/CV5.f159a359.mp3",
+      "text": "石门。",
+      "ms": 1440
+    },
+    "CV8": {
+      "file": "p/CV8.a635b67b.mp3",
+      "text": "神阙。",
+      "ms": 1872
+    },
+    "CV6": {
+      "file": "p/CV6.098d3b4a.mp3",
+      "text": "气海。",
+      "ms": 1872
+    },
+    "CV7": {
+      "file": "p/CV7.9e5aebd2.mp3",
+      "text": "阴交。",
+      "ms": 1872
+    },
+    "CV9": {
+      "file": "p/CV9.c63c54de.mp3",
+      "text": "水分。",
+      "ms": 1872
+    },
+    "GB10": {
+      "file": "p/GB10.ce4ecdd9.mp3",
+      "text": "浮白。",
+      "ms": 1872
+    },
+    "GB1": {
+      "file": "p/GB1.fafe7fdf.mp3",
+      "text": "瞳子辽。",
+      "ms": 1872
+    },
+    "GB11": {
+      "file": "p/GB11.90f4499e.mp3",
+      "text": "头窍阴。",
+      "ms": 1872
+    },
+    "GB12": {
+      "file": "p/GB12.8cf7272a.mp3",
+      "text": "完骨。",
+      "ms": 1872
+    },
+    "GB14": {
+      "file": "p/GB14.840d5f76.mp3",
+      "text": "阳白。",
+      "ms": 1872
+    },
+    "GB13": {
+      "file": "p/GB13.374fffd8.mp3",
+      "text": "本神。",
+      "ms": 1872
+    },
+    "GB17": {
+      "file": "p/GB17.3e79a77f.mp3",
+      "text": "正营。",
+      "ms": 1872
+    },
+    "GB15": {
+      "file": "p/GB15.6fda0f7d.mp3",
+      "text": "头临泣。",
+      "ms": 1872
+    },
+    "GB16": {
+      "file": "p/GB16.93b31745.mp3",
+      "text": "目窗。",
+      "ms": 1872
+    },
+    "GB2": {
+      "file": "p/GB2.278fd6d3.mp3",
+      "text": "听会。",
+      "ms": 1872
+    },
+    "GB19": {
+      "file": "p/GB19.58300bad.mp3",
+      "text": "脑空。",
+      "ms": 1872
+    },
+    "GB20": {
+      "file": "p/GB20.54a3f301.mp3",
+      "text": "风池。",
+      "ms": 1872
+    },
+    "GB18": {
+      "file": "p/GB18.3d636cf9.mp3",
+      "text": "承灵。",
+      "ms": 1872
+    },
+    "GB21": {
+      "file": "p/GB21.e31974bc.mp3",
+      "text": "肩井。",
+      "ms": 1872
+    },
+    "GB22": {
+      "file": "p/GB22.f910ea35.mp3",
+      "text": "渊腋。",
+      "ms": 1872
+    },
+    "GB26": {
+      "file": "p/GB26.0f42b4fe.mp3",
+      "text": "带脉。",
+      "ms": 1872
+    },
+    "GB24": {
+      "file": "p/GB24.695aa005.mp3",
+      "text": "日月。",
+      "ms": 1872
+    },
+    "GB25": {
+      "file": "p/GB25.9fe43697.mp3",
+      "text": "京门。",
+      "ms": 1872
+    },
+    "GB23": {
+      "file": "p/GB23.0062f10b.mp3",
+      "text": "辄筋。",
+      "ms": 1872
+    },
+    "GB30": {
+      "file": "p/GB30.a92b7dc8.mp3",
+      "text": "环跳。",
+      "ms": 1872
+    },
+    "GB28": {
+      "file": "p/GB28.603cad6f.mp3",
+      "text": "维道。",
+      "ms": 1872
+    },
+    "GB27": {
+      "file": "p/GB27.44342725.mp3",
+      "text": "五枢。",
+      "ms": 1344
+    },
+    "GB29": {
+      "file": "p/GB29.efd5d37a.mp3",
+      "text": "居辽。",
+      "ms": 1872
+    },
+    "GB3": {
+      "file": "p/GB3.a9c6da9a.mp3",
+      "text": "上关。",
+      "ms": 1872
+    },
+    "GB31": {
+      "file": "p/GB31.53973c35.mp3",
+      "text": "风市。",
+      "ms": 1464
+    },
+    "GB35": {
+      "file": "p/GB35.b8d6c94a.mp3",
+      "text": "阳交。",
+      "ms": 1872
+    },
+    "GB34": {
+      "file": "p/GB34.57b56099.mp3",
+      "text": "阳陵泉。",
+      "ms": 1872
+    },
+    "GB33": {
+      "file": "p/GB33.61565e88.mp3",
+      "text": "膝阳关。",
+      "ms": 1872
+    },
+    "GB32": {
+      "file": "p/GB32.a5a1c35c.mp3",
+      "text": "中渎。",
+      "ms": 1872
+    },
+    "GB37": {
+      "file": "p/GB37.8bc5efbd.mp3",
+      "text": "光明。",
+      "ms": 1872
+    },
+    "GB4": {
+      "file": "p/GB4.80ebf001.mp3",
+      "text": "颔厌。",
+      "ms": 1872
+    },
+    "GB39": {
+      "file": "p/GB39.6f9ea030.mp3",
+      "text": "悬钟。",
+      "ms": 1872
+    },
+    "GB36": {
+      "file": "p/GB36.c5a4895e.mp3",
+      "text": "外丘。",
+      "ms": 1872
+    },
+    "GB38": {
+      "file": "p/GB38.5b29d2ce.mp3",
+      "text": "阳辅。",
+      "ms": 1872
+    },
+    "GB44": {
+      "file": "p/GB44.4d9fce6b.mp3",
+      "text": "足窍阴。",
+      "ms": 1872
+    },
+    "GB41": {
+      "file": "p/GB41.335b69f7.mp3",
+      "text": "足临泣。",
+      "ms": 1872
+    },
+    "GB40": {
+      "file": "p/GB40.b87b63be.mp3",
+      "text": "丘墟。",
+      "ms": 1872
+    },
+    "GB43": {
+      "file": "p/GB43.46798249.mp3",
+      "text": "侠溪。",
+      "ms": 1872
+    },
+    "GB42": {
+      "file": "p/GB42.256693df.mp3",
+      "text": "地五会。",
+      "ms": 1872
+    },
+    "GB9": {
+      "file": "p/GB9.3778a4d1.mp3",
+      "text": "天冲。",
+      "ms": 1872
+    },
+    "GB6": {
+      "file": "p/GB6.3e257f45.mp3",
+      "text": "悬厘。",
+      "ms": 1872
+    },
+    "GB8": {
+      "file": "p/GB8.10ed24c2.mp3",
+      "text": "帅谷。",
+      "ms": 1488
+    },
+    "GB5": {
+      "file": "p/GB5.d2f9ddef.mp3",
+      "text": "悬颅。",
+      "ms": 1872
+    },
+    "GB7": {
+      "file": "p/GB7.0177e6cf.mp3",
+      "text": "区鬓。",
+      "ms": 1872
+    },
+    "GV10": {
+      "file": "p/GV10.e9945ac6.mp3",
+      "text": "灵台。",
+      "ms": 1872
+    },
+    "GV13": {
+      "file": "p/GV13.889856d7.mp3",
+      "text": "陶道。",
+      "ms": 1872
+    },
+    "GV1": {
+      "file": "p/GV1.2e255c3f.mp3",
+      "text": "常强。",
+      "ms": 1872
+    },
+    "GV11": {
+      "file": "p/GV11.5a049358.mp3",
+      "text": "神道。",
+      "ms": 1872
+    },
+    "GV12": {
+      "file": "p/GV12.30342429.mp3",
+      "text": "身柱。",
+      "ms": 1872
+    },
+    "GV16": {
+      "file": "p/GV16.316dea45.mp3",
+      "text": "风府。",
+      "ms": 1872
+    },
+    "GV17": {
+      "file": "p/GV17.b3657271.mp3",
+      "text": "脑户。",
+      "ms": 1872
+    },
+    "GV14": {
+      "file": "p/GV14.0f4f9ad0.mp3",
+      "text": "大追。",
+      "ms": 1416
+    },
+    "GV18": {
+      "file": "p/GV18.93f477d0.mp3",
+      "text": "强间。",
+      "ms": 1872
+    },
+    "GV15": {
+      "file": "p/GV15.e639ace0.mp3",
+      "text": "哑门。",
+      "ms": 1320
+    },
+    "GV22": {
+      "file": "p/GV22.8d128cc8.mp3",
+      "text": "囟会。",
+      "ms": 1872
+    },
+    "GV21": {
+      "file": "p/GV21.783468b2.mp3",
+      "text": "前顶。",
+      "ms": 1872
+    },
+    "GV2": {
+      "file": "p/GV2.61bf940f.mp3",
+      "text": "腰输。",
+      "ms": 1872
+    },
+    "GV19": {
+      "file": "p/GV19.f6d7edee.mp3",
+      "text": "后顶。",
+      "ms": 1872
+    },
+    "GV20": {
+      "file": "p/GV20.751d7a7f.mp3",
+      "text": "百会。",
+      "ms": 1872
+    },
+    "GV23": {
+      "file": "p/GV23.8737c76b.mp3",
+      "text": "上星。",
+      "ms": 1872
+    },
+    "GV27": {
+      "file": "p/GV27.8d3e5024.mp3",
+      "text": "兑端。",
+      "ms": 1872
+    },
+    "GV25": {
+      "file": "p/GV25.9894f461.mp3",
+      "text": "素辽。",
+      "ms": 1872
+    },
+    "GV26": {
+      "file": "p/GV26.d4126243.mp3",
+      "text": "水沟。",
+      "ms": 1872
+    },
+    "GV24": {
+      "file": "p/GV24.66ba0cf1.mp3",
+      "text": "神庭。",
+      "ms": 1872
+    },
+    "GV4": {
+      "file": "p/GV4.b8ad3156.mp3",
+      "text": "命门。",
+      "ms": 1872
+    },
+    "GV6": {
+      "file": "p/GV6.e81ca593.mp3",
+      "text": "脊中。",
+      "ms": 1872
+    },
+    "GV28": {
+      "file": "p/GV28.2a2802c7.mp3",
+      "text": "银交。",
+      "ms": 1872
+    },
+    "GV3": {
+      "file": "p/GV3.ce4bc9bb.mp3",
+      "text": "腰阳关。",
+      "ms": 1872
+    },
+    "GV5": {
+      "file": "p/GV5.6bcfae39.mp3",
+      "text": "悬枢。",
+      "ms": 1872
+    },
+    "HT2": {
+      "file": "p/HT2.2b2ac89f.mp3",
+      "text": "青灵。",
+      "ms": 1872
+    },
+    "HT1": {
+      "file": "p/HT1.5e594573.mp3",
+      "text": "极泉。",
+      "ms": 1872
+    },
+    "GV7": {
+      "file": "p/GV7.b42a941a.mp3",
+      "text": "中枢。",
+      "ms": 1872
+    },
+    "GV9": {
+      "file": "p/GV9.402b97bb.mp3",
+      "text": "至阳。",
+      "ms": 1872
+    },
+    "GV8": {
+      "file": "p/GV8.5b9b0a00.mp3",
+      "text": "筋缩。",
+      "ms": 1872
+    },
+    "HT7": {
+      "file": "p/HT7.f6c1738e.mp3",
+      "text": "神门。",
+      "ms": 1872
+    },
+    "HT3": {
+      "file": "p/HT3.c461c1ff.mp3",
+      "text": "绍海。",
+      "ms": 1872
+    },
+    "HT5": {
+      "file": "p/HT5.7852575d.mp3",
+      "text": "通里。",
+      "ms": 1872
+    },
+    "HT4": {
+      "file": "p/HT4.7aee5d0c.mp3",
+      "text": "灵道。",
+      "ms": 1872
+    },
+    "HT6": {
+      "file": "p/HT6.ffbf69db.mp3",
+      "text": "阴细。",
+      "ms": 1872
+    },
+    "KI1": {
+      "file": "p/KI1.ede54394.mp3",
+      "text": "涌泉。",
+      "ms": 1872
+    },
+    "KI10": {
+      "file": "p/KI10.b4fdcb39.mp3",
+      "text": "阴谷。",
+      "ms": 1872
+    },
+    "HT8": {
+      "file": "p/HT8.ff7ee6e9.mp3",
+      "text": "绍府。",
+      "ms": 1872
+    },
+    "HT9": {
+      "file": "p/HT9.5dd90b64.mp3",
+      "text": "绍冲。",
+      "ms": 1872
+    },
+    "KI11": {
+      "file": "p/KI11.706191db.mp3",
+      "text": "横骨。",
+      "ms": 1872
+    },
+    "KI14": {
+      "file": "p/KI14.e40d9277.mp3",
+      "text": "四满。",
+      "ms": 1872
+    },
+    "KI13": {
+      "file": "p/KI13.a6398eaf.mp3",
+      "text": "气穴。",
+      "ms": 1872
+    },
+    "KI12": {
+      "file": "p/KI12.37e2d35c.mp3",
+      "text": "大赫。",
+      "ms": 1872
+    },
+    "KI15": {
+      "file": "p/KI15.e4e922a4.mp3",
+      "text": "中注。",
+      "ms": 1872
+    },
+    "KI16": {
+      "file": "p/KI16.b860dc3f.mp3",
+      "text": "肓输。",
+      "ms": 1872
+    },
+    "KI18": {
+      "file": "p/KI18.b7954aa3.mp3",
+      "text": "石关。",
+      "ms": 1872
+    },
+    "KI17": {
+      "file": "p/KI17.0e9740f0.mp3",
+      "text": "商区。",
+      "ms": 1872
+    },
+    "KI2": {
+      "file": "p/KI2.c66c866f.mp3",
+      "text": "然谷。",
+      "ms": 1872
+    },
+    "KI20": {
+      "file": "p/KI20.a5cb84a4.mp3",
+      "text": "腹通谷。",
+      "ms": 1872
+    },
+    "KI19": {
+      "file": "p/KI19.eca47a13.mp3",
+      "text": "阴督。",
+      "ms": 1872
+    },
+    "KI25": {
+      "file": "p/KI25.3c59b453.mp3",
+      "text": "神藏。",
+      "ms": 1872
+    },
+    "KI23": {
+      "file": "p/KI23.e5c42582.mp3",
+      "text": "神封。",
+      "ms": 1872
+    },
+    "KI22": {
+      "file": "p/KI22.de00e9a3.mp3",
+      "text": "步廊。",
+      "ms": 1872
+    },
+    "KI21": {
+      "file": "p/KI21.ad526cd9.mp3",
+      "text": "幽门。",
+      "ms": 1872
+    },
+    "KI24": {
+      "file": "p/KI24.e544bde3.mp3",
+      "text": "灵墟。",
+      "ms": 1872
+    },
+    "KI5": {
+      "file": "p/KI5.b49d8d12.mp3",
+      "text": "水泉。",
+      "ms": 1872
+    },
+    "KI3": {
+      "file": "p/KI3.dc4a98a9.mp3",
+      "text": "太溪。",
+      "ms": 1872
+    },
+    "KI27": {
+      "file": "p/KI27.fdef0f3b.mp3",
+      "text": "输府。",
+      "ms": 1872
+    },
+    "KI26": {
+      "file": "p/KI26.99656c62.mp3",
+      "text": "彧中。",
+      "ms": 1872
+    },
+    "KI4": {
+      "file": "p/KI4.bbde22ef.mp3",
+      "text": "大钟。",
+      "ms": 1872
+    },
+    "KI8": {
+      "file": "p/KI8.5c006166.mp3",
+      "text": "交信。",
+      "ms": 1872
+    },
+    "KI9": {
+      "file": "p/KI9.57f9e410.mp3",
+      "text": "筑宾。",
+      "ms": 1872
+    },
+    "LI1": {
+      "file": "p/LI1.1754451a.mp3",
+      "text": "商阳。",
+      "ms": 1440
+    },
+    "KI6": {
+      "file": "p/KI6.502746fd.mp3",
+      "text": "照海。",
+      "ms": 1872
+    },
+    "KI7": {
+      "file": "p/KI7.9e6fc7af.mp3",
+      "text": "复溜。",
+      "ms": 1872
+    },
+    "LI10": {
+      "file": "p/LI10.06c6c742.mp3",
+      "text": "手三里。",
+      "ms": 1872
+    },
+    "LI14": {
+      "file": "p/LI14.a6596fdb.mp3",
+      "text": "臂闹。",
+      "ms": 1872
+    },
+    "LI11": {
+      "file": "p/LI11.21b94284.mp3",
+      "text": "区池。",
+      "ms": 1872
+    },
+    "LI12": {
+      "file": "p/LI12.0b210f85.mp3",
+      "text": "肘辽。",
+      "ms": 1872
+    },
+    "LI13": {
+      "file": "p/LI13.88de4851.mp3",
+      "text": "手五里。",
+      "ms": 1872
+    },
+    "LI17": {
+      "file": "p/LI17.f27b44de.mp3",
+      "text": "天鼎。",
+      "ms": 1872
+    },
+    "LI15": {
+      "file": "p/LI15.a61390ac.mp3",
+      "text": "肩髃。",
+      "ms": 1872
+    },
+    "LI18": {
+      "file": "p/LI18.fbd0be03.mp3",
+      "text": "扶突。",
+      "ms": 1872
+    },
+    "LI16": {
+      "file": "p/LI16.5b999aee.mp3",
+      "text": "巨骨。",
+      "ms": 1872
+    },
+    "LI19": {
+      "file": "p/LI19.48cfc3a3.mp3",
+      "text": "口禾辽。",
+      "ms": 1872
+    },
+    "LI2": {
+      "file": "p/LI2.16b9f123.mp3",
+      "text": "二间。",
+      "ms": 1872
+    },
+    "LI4": {
+      "file": "p/LI4.6df5b8e8.mp3",
+      "text": "合谷。",
+      "ms": 1872
+    },
+    "LI20": {
+      "file": "p/LI20.de088994.mp3",
+      "text": "迎香。",
+      "ms": 1872
+    },
+    "LI5": {
+      "file": "p/LI5.39f4ab90.mp3",
+      "text": "阳溪。",
+      "ms": 1872
+    },
+    "LI3": {
+      "file": "p/LI3.1c4b0272.mp3",
+      "text": "三间。",
+      "ms": 1872
+    },
+    "LI8": {
+      "file": "p/LI8.dcdc7649.mp3",
+      "text": "下廉。",
+      "ms": 1872
+    },
+    "LR1": {
+      "file": "p/LR1.97732791.mp3",
+      "text": "大敦。",
+      "ms": 1872
+    },
+    "LI6": {
+      "file": "p/LI6.c3ba51ba.mp3",
+      "text": "偏历。",
+      "ms": 1872
+    },
+    "LI7": {
+      "file": "p/LI7.d5ee7f0f.mp3",
+      "text": "温溜。",
+      "ms": 1872
+    },
+    "LI9": {
+      "file": "p/LI9.3e859a31.mp3",
+      "text": "上廉。",
+      "ms": 1872
+    },
+    "LR10": {
+      "file": "p/LR10.c0e053a9.mp3",
+      "text": "足五里。",
+      "ms": 1872
+    },
+    "LR11": {
+      "file": "p/LR11.a8ec642d.mp3",
+      "text": "阴廉。",
+      "ms": 1872
+    },
+    "LR12": {
+      "file": "p/LR12.c8b47169.mp3",
+      "text": "急脉。",
+      "ms": 1872
+    },
+    "LR13": {
+      "file": "p/LR13.bf6fd3a8.mp3",
+      "text": "章门。",
+      "ms": 1872
+    },
+    "LR14": {
+      "file": "p/LR14.6477c2d7.mp3",
+      "text": "期门。",
+      "ms": 1872
+    },
+    "LR2": {
+      "file": "p/LR2.224cb381.mp3",
+      "text": "形间。",
+      "ms": 1872
+    },
+    "LR3": {
+      "file": "p/LR3.915f5df2.mp3",
+      "text": "太冲。",
+      "ms": 1872
+    },
+    "LR4": {
+      "file": "p/LR4.a7a5a422.mp3",
+      "text": "中封。",
+      "ms": 1872
+    },
+    "LR5": {
+      "file": "p/LR5.715d7bfa.mp3",
+      "text": "离沟。",
+      "ms": 1872
+    },
+    "LR6": {
+      "file": "p/LR6.2c1330cf.mp3",
+      "text": "中督。",
+      "ms": 1320
+    },
+    "LR7": {
+      "file": "p/LR7.0f73ad68.mp3",
+      "text": "膝关。",
+      "ms": 1872
+    },
+    "LU10": {
+      "file": "p/LU10.3fb54612.mp3",
+      "text": "鱼际。",
+      "ms": 1872
+    },
+    "LR8": {
+      "file": "p/LR8.aa06edcb.mp3",
+      "text": "区泉。",
+      "ms": 1872
+    },
+    "LR9": {
+      "file": "p/LR9.ee56b7e1.mp3",
+      "text": "阴包。",
+      "ms": 1872
+    },
+    "LU1": {
+      "file": "p/LU1.67f24e82.mp3",
+      "text": "中府。",
+      "ms": 1872
+    },
+    "LU2": {
+      "file": "p/LU2.78644ae4.mp3",
+      "text": "云门。",
+      "ms": 1872
+    },
+    "LU11": {
+      "file": "p/LU11.6fab5c51.mp3",
+      "text": "绍商。",
+      "ms": 1872
+    },
+    "LU3": {
+      "file": "p/LU3.de4b3626.mp3",
+      "text": "天府。",
+      "ms": 1872
+    },
+    "LU4": {
+      "file": "p/LU4.e0e651f8.mp3",
+      "text": "侠白。",
+      "ms": 1872
+    },
+    "LU5": {
+      "file": "p/LU5.d1d8c446.mp3",
+      "text": "尺泽。",
+      "ms": 1872
+    },
+    "LU7": {
+      "file": "p/LU7.20230ae2.mp3",
+      "text": "列缺。",
+      "ms": 1872
+    },
+    "PC1": {
+      "file": "p/PC1.67fdda3c.mp3",
+      "text": "天池。",
+      "ms": 1872
+    },
+    "LU9": {
+      "file": "p/LU9.0e112eeb.mp3",
+      "text": "太渊。",
+      "ms": 1872
+    },
+    "LU6": {
+      "file": "p/LU6.7d2de1b4.mp3",
+      "text": "孔最。",
+      "ms": 1872
+    },
+    "LU8": {
+      "file": "p/LU8.edb709b0.mp3",
+      "text": "经渠。",
+      "ms": 1872
+    },
+    "PC4": {
+      "file": "p/PC4.62a01f9b.mp3",
+      "text": "细门。",
+      "ms": 1872
+    },
+    "PC3": {
+      "file": "p/PC3.c1800102.mp3",
+      "text": "区泽。",
+      "ms": 1872
+    },
+    "PC2": {
+      "file": "p/PC2.78987f6b.mp3",
+      "text": "天泉。",
+      "ms": 1872
+    },
+    "PC9": {
+      "file": "p/PC9.9f55eba0.mp3",
+      "text": "中冲。",
+      "ms": 1872
+    },
+    "PC5": {
+      "file": "p/PC5.e071aac0.mp3",
+      "text": "间使。",
+      "ms": 1872
+    },
+    "PC8": {
+      "file": "p/PC8.46bc2625.mp3",
+      "text": "劳宫。",
+      "ms": 1872
+    },
+    "PC6": {
+      "file": "p/PC6.9b6a27f6.mp3",
+      "text": "内关。",
+      "ms": 1872
+    },
+    "PC7": {
+      "file": "p/PC7.84779f80.mp3",
+      "text": "大陵。",
+      "ms": 1872
+    },
+    "SI1": {
+      "file": "p/SI1.35a0dcd6.mp3",
+      "text": "绍泽。",
+      "ms": 1872
+    },
+    "SI11": {
+      "file": "p/SI11.fa48f6cd.mp3",
+      "text": "天宗。",
+      "ms": 1872
+    },
+    "SI10": {
+      "file": "p/SI10.b298612d.mp3",
+      "text": "闹输。",
+      "ms": 1872
+    },
+    "SI12": {
+      "file": "p/SI12.d7d57b58.mp3",
+      "text": "秉风。",
+      "ms": 1872
+    },
+    "SI13": {
+      "file": "p/SI13.8ff69c13.mp3",
+      "text": "区垣。",
+      "ms": 1872
+    },
+    "SI14": {
+      "file": "p/SI14.018105e9.mp3",
+      "text": "肩外输。",
+      "ms": 1872
+    },
+    "SI15": {
+      "file": "p/SI15.e37d4864.mp3",
+      "text": "肩中输。",
+      "ms": 1872
+    },
+    "SI18": {
+      "file": "p/SI18.9f3d8cb0.mp3",
+      "text": "颧辽。",
+      "ms": 1872
+    },
+    "SI16": {
+      "file": "p/SI16.670ad5f5.mp3",
+      "text": "天窗。",
+      "ms": 1872
+    },
+    "SI17": {
+      "file": "p/SI17.6ca03a93.mp3",
+      "text": "天容。",
+      "ms": 1872
+    },
+    "SI19": {
+      "file": "p/SI19.1dfac65e.mp3",
+      "text": "听宫。",
+      "ms": 1872
+    },
+    "SI2": {
+      "file": "p/SI2.abd75304.mp3",
+      "text": "前谷。",
+      "ms": 1872
+    },
+    "SI4": {
+      "file": "p/SI4.e8f83432.mp3",
+      "text": "腕骨。",
+      "ms": 1872
+    },
+    "SI3": {
+      "file": "p/SI3.f514ed23.mp3",
+      "text": "后溪。",
+      "ms": 1872
+    },
+    "SI5": {
+      "file": "p/SI5.b770cf95.mp3",
+      "text": "阳谷。",
+      "ms": 1872
+    },
+    "SI8": {
+      "file": "p/SI8.5877e580.mp3",
+      "text": "小海。",
+      "ms": 1872
+    },
+    "SI9": {
+      "file": "p/SI9.94f42bfb.mp3",
+      "text": "肩贞。",
+      "ms": 1872
+    },
+    "SI6": {
+      "file": "p/SI6.d1c383ab.mp3",
+      "text": "养老。",
+      "ms": 1872
+    },
+    "SI7": {
+      "file": "p/SI7.45092872.mp3",
+      "text": "支正。",
+      "ms": 1872
+    },
+    "SP12": {
+      "file": "p/SP12.6748cba5.mp3",
+      "text": "冲门。",
+      "ms": 1872
+    },
+    "SP13": {
+      "file": "p/SP13.3fbc08b5.mp3",
+      "text": "府舍。",
+      "ms": 1872
+    },
+    "SP1": {
+      "file": "p/SP1.0901aa75.mp3",
+      "text": "隐白。",
+      "ms": 1872
+    },
+    "SP10": {
+      "file": "p/SP10.f161e531.mp3",
+      "text": "血海。",
+      "ms": 1872
+    },
+    "SP11": {
+      "file": "p/SP11.b1c65da3.mp3",
+      "text": "箕门。",
+      "ms": 1872
+    },
+    "SP14": {
+      "file": "p/SP14.b101e989.mp3",
+      "text": "腹结。",
+      "ms": 1872
+    },
+    "SP16": {
+      "file": "p/SP16.9db7a7a2.mp3",
+      "text": "腹哀。",
+      "ms": 1872
+    },
+    "SP15": {
+      "file": "p/SP15.3e40bb51.mp3",
+      "text": "大横。",
+      "ms": 1872
+    },
+    "SP20": {
+      "file": "p/SP20.d9dabea2.mp3",
+      "text": "周荣。",
+      "ms": 1872
+    },
+    "SP18": {
+      "file": "p/SP18.e9a595a0.mp3",
+      "text": "天溪。",
+      "ms": 1872
+    },
+    "SP2": {
+      "file": "p/SP2.8350a7f5.mp3",
+      "text": "大督。",
+      "ms": 1872
+    },
+    "SP17": {
+      "file": "p/SP17.1b6e6889.mp3",
+      "text": "食窦。",
+      "ms": 1872
+    },
+    "SP19": {
+      "file": "p/SP19.172541c0.mp3",
+      "text": "胸乡。",
+      "ms": 1872
+    },
+    "SP6": {
+      "file": "p/SP6.4b90bf38.mp3",
+      "text": "三阴交。",
+      "ms": 1872
+    },
+    "SP4": {
+      "file": "p/SP4.eb45fba9.mp3",
+      "text": "公孙。",
+      "ms": 1872
+    },
+    "SP3": {
+      "file": "p/SP3.80966534.mp3",
+      "text": "太白。",
+      "ms": 1872
+    },
+    "SP21": {
+      "file": "p/SP21.a2f0feb1.mp3",
+      "text": "大包。",
+      "ms": 1872
+    },
+    "SP5": {
+      "file": "p/SP5.aa98f07b.mp3",
+      "text": "商丘。",
+      "ms": 1872
+    },
+    "SP7": {
+      "file": "p/SP7.66ac15f2.mp3",
+      "text": "漏谷。",
+      "ms": 1872
+    },
+    "ST11": {
+      "file": "p/ST11.084afcc8.mp3",
+      "text": "气舍。",
+      "ms": 1872
+    },
+    "SP9": {
+      "file": "p/SP9.e5c20cdf.mp3",
+      "text": "阴陵泉。",
+      "ms": 1872
+    },
+    "ST1": {
+      "file": "p/ST1.47aa1432.mp3",
+      "text": "承泣。",
+      "ms": 1872
+    },
+    "ST10": {
+      "file": "p/ST10.85cc65c2.mp3",
+      "text": "水突。",
+      "ms": 1872
+    },
+    "SP8": {
+      "file": "p/SP8.3fe67d57.mp3",
+      "text": "地机。",
+      "ms": 1872
+    },
+    "ST12": {
+      "file": "p/ST12.e54a3f47.mp3",
+      "text": "缺盆。",
+      "ms": 1872
+    },
+    "ST14": {
+      "file": "p/ST14.be27e2f2.mp3",
+      "text": "库房。",
+      "ms": 1872
+    },
+    "ST15": {
+      "file": "p/ST15.419b1347.mp3",
+      "text": "屋翳。",
+      "ms": 1872
+    },
+    "ST13": {
+      "file": "p/ST13.7516b98c.mp3",
+      "text": "气户。",
+      "ms": 1872
+    },
+    "ST16": {
+      "file": "p/ST16.98018ffe.mp3",
+      "text": "膺窗。",
+      "ms": 1872
+    },
+    "ST18": {
+      "file": "p/ST18.13a57fbd.mp3",
+      "text": "乳根。",
+      "ms": 1872
+    },
+    "ST19": {
+      "file": "p/ST19.7f7bea48.mp3",
+      "text": "不容。",
+      "ms": 1872
+    },
+    "ST17": {
+      "file": "p/ST17.290ee84e.mp3",
+      "text": "乳中。",
+      "ms": 1872
+    },
+    "ST2": {
+      "file": "p/ST2.fa4377fe.mp3",
+      "text": "四白。",
+      "ms": 1872
+    },
+    "ST20": {
+      "file": "p/ST20.05848014.mp3",
+      "text": "承满。",
+      "ms": 1872
+    },
+    "ST23": {
+      "file": "p/ST23.9b00e012.mp3",
+      "text": "太乙。",
+      "ms": 1872
+    },
+    "ST22": {
+      "file": "p/ST22.d6fcb076.mp3",
+      "text": "关门。",
+      "ms": 1872
+    },
+    "ST24": {
+      "file": "p/ST24.0d9fd277.mp3",
+      "text": "滑肉门。",
+      "ms": 1872
+    },
+    "ST21": {
+      "file": "p/ST21.359bd685.mp3",
+      "text": "梁门。",
+      "ms": 1872
+    },
+    "ST29": {
+      "file": "p/ST29.9f96f2a2.mp3",
+      "text": "归来。",
+      "ms": 1872
+    },
+    "ST28": {
+      "file": "p/ST28.ccdcf2a3.mp3",
+      "text": "水道。",
+      "ms": 1872
+    },
+    "ST26": {
+      "file": "p/ST26.8377d853.mp3",
+      "text": "外陵。",
+      "ms": 1872
+    },
+    "ST27": {
+      "file": "p/ST27.7d635262.mp3",
+      "text": "大巨。",
+      "ms": 1872
+    },
+    "ST25": {
+      "file": "p/ST25.235f089b.mp3",
+      "text": "天枢。",
+      "ms": 1872
+    },
+    "ST33": {
+      "file": "p/ST33.31712568.mp3",
+      "text": "阴市。",
+      "ms": 1872
+    },
+    "ST3": {
+      "file": "p/ST3.c57fe30a.mp3",
+      "text": "巨辽。",
+      "ms": 1872
+    },
+    "ST32": {
+      "file": "p/ST32.cdbaa536.mp3",
+      "text": "伏兔。",
+      "ms": 1872
+    },
+    "ST30": {
+      "file": "p/ST30.b7fdf4ed.mp3",
+      "text": "气冲。",
+      "ms": 1872
+    },
+    "ST31": {
+      "file": "p/ST31.67b9277d.mp3",
+      "text": "髀关。",
+      "ms": 1872
+    },
+    "ST36": {
+      "file": "p/ST36.aaa9d989.mp3",
+      "text": "足三里。",
+      "ms": 1872
+    },
+    "ST34": {
+      "file": "p/ST34.2c4efb7c.mp3",
+      "text": "梁丘。",
+      "ms": 1872
+    },
+    "ST38": {
+      "file": "p/ST38.d8f98c59.mp3",
+      "text": "条口。",
+      "ms": 1872
+    },
+    "ST37": {
+      "file": "p/ST37.44232d42.mp3",
+      "text": "上巨虚。",
+      "ms": 1872
+    },
+    "ST35": {
+      "file": "p/ST35.63d9fe48.mp3",
+      "text": "犊鼻。",
+      "ms": 1872
+    },
+    "ST42": {
+      "file": "p/ST42.39e4a621.mp3",
+      "text": "冲阳。",
+      "ms": 1872
+    },
+    "ST4": {
+      "file": "p/ST4.1238fe55.mp3",
+      "text": "地仓。",
+      "ms": 1872
+    },
+    "ST39": {
+      "file": "p/ST39.2dbe1e45.mp3",
+      "text": "下巨虚。",
+      "ms": 1872
+    },
+    "ST41": {
+      "file": "p/ST41.fa403a67.mp3",
+      "text": "解溪。",
+      "ms": 1872
+    },
+    "ST40": {
+      "file": "p/ST40.ad025f9f.mp3",
+      "text": "丰隆。",
+      "ms": 1872
+    },
+    "ST43": {
+      "file": "p/ST43.1863c9d0.mp3",
+      "text": "陷谷。",
+      "ms": 1872
+    },
+    "ST45": {
+      "file": "p/ST45.7b0d5a98.mp3",
+      "text": "厉兑。",
+      "ms": 1872
+    },
+    "ST6": {
+      "file": "p/ST6.0b7c3b4d.mp3",
+      "text": "颊车。",
+      "ms": 1872
+    },
+    "ST5": {
+      "file": "p/ST5.48480632.mp3",
+      "text": "大迎。",
+      "ms": 1872
+    },
+    "ST44": {
+      "file": "p/ST44.84a40f51.mp3",
+      "text": "内庭。",
+      "ms": 1872
+    },
+    "ST9": {
+      "file": "p/ST9.6046ccd6.mp3",
+      "text": "人迎。",
+      "ms": 1872
+    },
+    "TE1": {
+      "file": "p/TE1.22434e05.mp3",
+      "text": "关冲。",
+      "ms": 1872
+    },
+    "ST8": {
+      "file": "p/ST8.b33903dc.mp3",
+      "text": "头维。",
+      "ms": 1872
+    },
+    "TE10": {
+      "file": "p/TE10.bf368a1d.mp3",
+      "text": "天井。",
+      "ms": 1872
+    },
+    "ST7": {
+      "file": "p/ST7.8ec89ddb.mp3",
+      "text": "下关。",
+      "ms": 1872
+    },
+    "TE11": {
+      "file": "p/TE11.d8219dc5.mp3",
+      "text": "清冷渊。",
+      "ms": 1872
+    },
+    "TE14": {
+      "file": "p/TE14.58ab5ad0.mp3",
+      "text": "肩辽。",
+      "ms": 1872
+    },
+    "TE13": {
+      "file": "p/TE13.eb4bb753.mp3",
+      "text": "闹会。",
+      "ms": 1368
+    },
+    "TE15": {
+      "file": "p/TE15.78072be9.mp3",
+      "text": "天辽。",
+      "ms": 1872
+    },
+    "TE12": {
+      "file": "p/TE12.32f38ebf.mp3",
+      "text": "消洛。",
+      "ms": 1872
+    },
+    "TE2": {
+      "file": "p/TE2.186397f5.mp3",
+      "text": "液门。",
+      "ms": 1872
+    },
+    "TE19": {
+      "file": "p/TE19.802615e2.mp3",
+      "text": "颅息。",
+      "ms": 1872
+    },
+    "TE16": {
+      "file": "p/TE16.6d291725.mp3",
+      "text": "天牖。",
+      "ms": 1872
+    },
+    "TE18": {
+      "file": "p/TE18.a704f91e.mp3",
+      "text": "炽脉。",
+      "ms": 1872
+    },
+    "TE17": {
+      "file": "p/TE17.25819513.mp3",
+      "text": "翳风。",
+      "ms": 1872
+    },
+    "TE20": {
+      "file": "p/TE20.2b796d2a.mp3",
+      "text": "角孙。",
+      "ms": 1872
+    },
+    "TE21": {
+      "file": "p/TE21.6b859fab.mp3",
+      "text": "耳门。",
+      "ms": 1872
+    },
+    "TE23": {
+      "file": "p/TE23.98f1fabf.mp3",
+      "text": "丝竹空。",
+      "ms": 1872
+    },
+    "TE3": {
+      "file": "p/TE3.44545cbb.mp3",
+      "text": "中渚。",
+      "ms": 1872
+    },
+    "TE22": {
+      "file": "p/TE22.59c25746.mp3",
+      "text": "耳和辽。",
+      "ms": 1872
+    },
+    "TE7": {
+      "file": "p/TE7.03f2a21d.mp3",
+      "text": "会宗。",
+      "ms": 1872
+    },
+    "TE6": {
+      "file": "p/TE6.d05c3012.mp3",
+      "text": "支沟。",
+      "ms": 1872
+    },
+    "TE8": {
+      "file": "p/TE8.f5863924.mp3",
+      "text": "三阳络。",
+      "ms": 1872
+    },
+    "TE5": {
+      "file": "p/TE5.4896c250.mp3",
+      "text": "外关。",
+      "ms": 1872
+    },
+    "TE4": {
+      "file": "p/TE4.7dedf75a.mp3",
+      "text": "阳池。",
+      "ms": 1872
+    },
+    "TE9": {
+      "file": "p/TE9.92c5c9e5.mp3",
+      "text": "四渎。",
+      "ms": 1872
+    }
+  },
+  "meridians": {},
+  "clips": {
+    "hip": {
+      "file": "c/hip.890edc14.mp3",
+      "text": "胯部。",
+      "ms": 1872
+    },
+    "yuanye-yingchuang": {
+      "file": "c/yuanye-yingchuang.c42efcef.mp3",
+      "text": "渊腋、膺窗。",
+      "ms": 2160
+    },
+    "heel": {
+      "file": "c/heel.eb0baa00.mp3",
+      "text": "脚后跟。",
+      "ms": 1872
+    },
+    "baliao": {
+      "file": "c/baliao.cf0dabdf.mp3",
+      "text": "八辽。",
+      "ms": 1872
+    },
+    "acromion": {
+      "file": "c/acromion.137abf8e.mp3",
+      "text": "肩峰。",
+      "ms": 1872
+    }
+  }
+}
