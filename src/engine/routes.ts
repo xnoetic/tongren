@@ -174,6 +174,7 @@ export class RouteSystem {
         this.loopDots.push({ mesh: m, phase: i / dotCount });
       }
     }
+    this.applyFocus(1);
   }
 
   public focus(index: number | null): void {
@@ -221,7 +222,7 @@ export class RouteSystem {
     const result: RouteStationCandidate[] = [];
     for (const m of this.markers) {
       this.scratch.set(...m.marker.position).project(camera);
-      if (this.scratch.z > 1) continue;
+      if (this.scratch.z > 1 || !m.main.visible) continue;
       const station = this.overlay.stations[m.station];
       if (!station) continue;
       result.push({
@@ -611,6 +612,9 @@ export class RouteSystem {
   private applyFocus(scale: number): void {
     for (const v of this.markers) {
       const focused = this.focusIndex !== null && v.station === this.focusIndex;
+      // 连成一路的关窍一直都在；没有连线的只在讲到它的那一步露面，不然别的步骤里会冒出一个没有名字的点
+      v.main.visible = focused || this.links.length > 0;
+      if (v.ghost) v.ghost.visible = v.main.visible;
       if (v.mainUniforms) {
         (v.mainUniforms['uScale'] as { value: number }).value = focused ? scale : 1;
         (v.mainUniforms['uBrightness'] as { value: number }).value = focused ? 1.65 : 1.0;

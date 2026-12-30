@@ -155,7 +155,7 @@ export class OverlaysSystem {
     this.group.name = 'OverlaysSystem';
     this.glyphs = new GlyphBatch(this.viewport, this.time);
     this.rulers = new RulerLines(this.viewport);
-    this.group.add(this.glyphs.mesh, this.rulers.mesh);
+    this.group.add(this.glyphs.mesh, this.rulers.group);
   }
 
   /** 人体载入后才量得出皮肤在哪，之前收到的图例等它到了再画 */

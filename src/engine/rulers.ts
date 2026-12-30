@@ -109,6 +109,7 @@ const VERTEX = `
 const FRAGMENT = `
   uniform vec3 uInk;
   uniform vec3 uPaper;
+  uniform float uBehind;
   varying float vAcross;
   varying float vAlong;
   varying float vDashed;
@@ -117,42 +118,53 @@ const FRAGMENT = `
     float width = mix(0.85, 0.6, vDashed);
     float core = clamp(width + 0.5 - d, 0.0, 1.0);
     // 两侧各衬一丝纸色，压在人偶身上也看得清
-    float casing = clamp(width + 1.4 - d, 0.0, 1.0) * 0.6;
+    float casing = clamp(width + 1.4 - d, 0.0, 1.0) * 0.85;
     if (vDashed > 0.5 && mod(vAlong, 7.0) > 4.2) discard;
-    float alpha = max(core, casing);
+    float alpha = max(core, casing) * mix(1.0, 0.5, uBehind);
     if (alpha < 0.02) discard;
     gl_FragColor = vec4(mix(uPaper, uInk, core), alpha);
     ${INK_OUTPUT}
   }
 `;
 
-/** 骨度与分寸的标尺。线宽按像素给，浏览器自带的线只有一个设备像素宽 */
+/**
+ * 骨度与分寸的标尺。线宽按像素给，浏览器自带的线只有一个设备像素宽。
+ * 尺寸的文字总是标着，所以被手臂或躯干挡住的一段也要看得出来：减半画淡。
+ */
 export class RulerLines {
-  public readonly mesh: THREE.Mesh;
+  public readonly group = new THREE.Group();
   private readonly geometry = quadGeometry();
-  private readonly material: THREE.ShaderMaterial;
+  private readonly colors = { uInk: { value: new THREE.Color() }, uPaper: { value: new THREE.Color() } };
+  private readonly materials: THREE.ShaderMaterial[];
 
   constructor(viewport: { value: THREE.Vector2 }) {
-    this.material = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      toneMapped: false,
-      side: THREE.DoubleSide,
-      vertexShader: VERTEX,
-      fragmentShader: FRAGMENT,
-      uniforms: { uViewport: viewport, uInk: { value: new THREE.Color() }, uPaper: { value: new THREE.Color() } },
-    });
-    this.mesh = new THREE.Mesh(this.geometry, this.material);
-    this.mesh.renderOrder = 34;
-    this.mesh.frustumCulled = false;
-    this.mesh.visible = false;
+    this.materials = [false, true].map(
+      (behind) =>
+        new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          depthFunc: behind ? THREE.GreaterDepth : THREE.LessEqualDepth,
+          toneMapped: false,
+          side: THREE.DoubleSide,
+          vertexShader: VERTEX,
+          fragmentShader: FRAGMENT,
+          uniforms: { uViewport: viewport, ...this.colors, uBehind: { value: behind ? 1 : 0 } },
+        }),
+    );
+    for (const material of this.materials) {
+      const mesh = new THREE.Mesh(this.geometry, material);
+      mesh.renderOrder = 34;
+      mesh.frustumCulled = false;
+      this.group.add(mesh);
+    }
+    this.group.visible = false;
   }
 
   /** 标尺画在人偶外面，颜色跟着页面明暗走 */
   public set(segments: readonly RulerSegment[], theme: SceneTheme) {
-    this.mesh.visible = segments.length > 0;
-    this.material.uniforms['uInk']!.value.set(theme === 'light' ? '#b83227' : '#e8c66a');
-    this.material.uniforms['uPaper']!.value.set(theme === 'light' ? '#fdfcf9' : '#101a1d');
+    this.group.visible = segments.length > 0;
+    this.colors.uInk.value.set(theme === 'light' ? '#b83227' : '#e8c66a');
+    this.colors.uPaper.value.set(theme === 'light' ? '#fdfcf9' : '#101a1d');
     setInstances(this.geometry, segments, {
       aFrom: [3, (s) => s.from.toArray()],
       aTo: [3, (s) => s.to.toArray()],
@@ -162,6 +174,6 @@ export class RulerLines {
 
   public dispose() {
     this.geometry.dispose();
-    this.material.dispose();
+    for (const material of this.materials) material.dispose();
   }
 }
