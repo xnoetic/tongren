@@ -42,10 +42,14 @@
 ```xml
 <Choose>
   <When Condition="Exists('..\..\..\tongren\dotnet\Tongren\Tongren.csproj') and '$(UseSubmoduleTongren)' != 'true'">
-    <ProjectReference Include="..\..\..\tongren\dotnet\Tongren\Tongren.csproj" />
+    <ItemGroup>
+      <ProjectReference Include="..\..\..\tongren\dotnet\Tongren\Tongren.csproj" />
+    </ItemGroup>
   </When>
   <Otherwise>
-    <ProjectReference Include="..\..\vendor\tongren\dotnet\Tongren\Tongren.csproj" />
+    <ItemGroup>
+      <ProjectReference Include="..\..\vendor\tongren\dotnet\Tongren\Tongren.csproj" />
+    </ItemGroup>
   </Otherwise>
 </Choose>
 ```
