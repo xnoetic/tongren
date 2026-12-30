@@ -172,23 +172,45 @@ export function nearestMarker(markers: readonly RouteOverlayMarker[], camera: Ve
   return best;
 }
 
-/** 体表上的标记是不是朝着镜头 */
+/** 体表上的标记是不是朝着镜头；刚转过轮廓边（约 20° 以内）的还看得见，也算 */
 export function facesCamera({ position, normal }: RouteOverlayMarker, camera: Vec3): boolean {
-  return position.reduce((sum, p, i) => sum + (camera[i]! - p) * normal[i]!, 0) > 0;
+  const toCamera = position.map((p, i) => camera[i]! - p);
+  const facing = toCamera.reduce((sum, d, i) => sum + d * normal[i]!, 0);
+  return facing > -0.35 * Math.hypot(...toCamera) * Math.hypot(...normal);
 }
 
+export interface ScreenBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** 名字放在落点右上；那里已经有字或按钮，就依次试右下、左上、左下，都躲不开时取压得最少的一处 */
 export function placeLabel(
   anchor: { x: number; y: number },
   size: { width: number; height: number },
   viewport: { width: number; height: number },
   insets: ViewportInsets,
+  taken: readonly ScreenBox[] = [],
 ): { x: number; y: number } {
   const minX = insets.left + 8;
   const maxX = Math.max(minX, viewport.width - insets.right - 8 - size.width);
   const minY = insets.top + 8;
   const maxY = Math.max(minY, viewport.height - insets.bottom - 8 - size.height);
-  return {
-    x: Math.max(minX, Math.min(anchor.x + 14, maxX)),
-    y: Math.max(minY, Math.min(anchor.y - 14 - size.height, maxY)),
-  };
+  const right = Math.max(minX, Math.min(anchor.x + 14, maxX));
+  const left = Math.max(minX, Math.min(anchor.x - 14 - size.width, maxX));
+  const up = Math.max(minY, Math.min(anchor.y - 14 - size.height, maxY));
+  const down = Math.max(minY, Math.min(anchor.y + 14, maxY));
+
+  // 贴边收回来时可能盖住落点本身，也算压着
+  const boxes = [...taken, { x: anchor.x - 8, y: anchor.y - 8, width: 16, height: 16 }];
+  const overlap = (x: number, y: number) =>
+    boxes.reduce((sum, b) => {
+      const w = Math.min(x + size.width, b.x + b.width) - Math.max(x, b.x);
+      const h = Math.min(y + size.height, b.y + b.height) - Math.max(y, b.y);
+      return sum + Math.max(0, w) * Math.max(0, h);
+    }, 0);
+  return [{ x: right, y: up }, { x: right, y: down }, { x: left, y: up }, { x: left, y: down }]
+    .reduce((best, spot) => (overlap(spot.x, spot.y) < overlap(best.x, best.y) ? spot : best));
 }

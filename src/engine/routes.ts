@@ -1,26 +1,31 @@
 import * as THREE from 'three';
 import type { RouteOverlay, RouteOverlayMarker, SceneTheme, Vec3, ViewportInsets } from '../types.ts';
 import { INK_OUTPUT } from './ink.ts';
-import { easeInOutCubic, facesCamera, linksBetween, nearestMarker, placeLabel, traceDurationMs } from './math.ts';
+import { easeInOutCubic, facesCamera, linksBetween, nearestMarker, placeLabel, traceDurationMs, type ScreenBox } from './math.ts';
+import { StrandBundle, strandColor } from './strands.ts';
+import { spotsAlong, type XrayLayer } from './xray.ts';
 
 const POINT_WORLD_SIZE = 0.024;
 const RING_RADIUS = 0.028;
 const RING_TUBE = 0.005;
 const RING_OFFSET = 0.005;
 const LINK_RADIUS = 0.0046;
+/** 看全身时线比一个像素还细，撑到这么多像素（半径）才看得清 */
+const LINK_MIN_PX = 1.1;
+/** 单独一处体内关窍四周的透视窗 */
+const CAVITY_WINDOW = 0.32;
 const DASH_SIZE = 0.036;
 const GAP_SIZE = 0.024;
 const BREATHE_HZ = 0.78;
+/** 画布右上角「显示设置」与「全屏」两个按钮占的地方 */
+const TOOLBAR = { width: 92, height: 46 };
 
 interface MarkerVisual {
   station: number;
-  kind: 'point' | 'landmark' | 'cavity';
-  marker: RouteOverlayMarker;
-  main: THREE.Object3D;
-  ghost: THREE.Mesh | null;
+  main: THREE.Mesh;
+  ghost: THREE.Mesh;
   mainUniforms: THREE.ShaderMaterial['uniforms'] | null;
   ghostUniforms: THREE.ShaderMaterial['uniforms'] | null;
-  ringHalo?: THREE.Mesh;
 }
 
 interface LinkVisual {
@@ -28,10 +33,14 @@ interface LinkVisual {
   to: number;
   curve: THREE.CatmullRomCurve3;
   length: number;
-  main: THREE.Mesh;
-  ghost: THREE.Mesh;
-  mat: THREE.ShaderMaterial;
   dot: THREE.Mesh;
+}
+
+/** 在身体里的一段：与体内循行同一种线和圈，沿途打开透视窗 */
+interface InnerVisual {
+  stations: readonly number[];
+  bundle: StrandBundle;
+  window: THREE.Mesh;
 }
 
 interface TraceVisual {
@@ -48,17 +57,17 @@ export interface RouteStationCandidate {
 }
 
 /**
- * 增强版自定义路线与丹道内景关窍系统：
- * - point：实心发光穴位点
- * - landmark：贴体表的空心圆环（体表关窍 / 部位）
- * - cavity：体内深层关窍（双层柔光球 + 水平脉冲晕环，透过半透明人偶清晰可见）
- * - 连线支持 dashed 虚线与 flow 连续流光实线，loop=true 时可展现丹道周天连续循环光点
+ * 自定义路线与丹道内景关窍：
+ * - 只走体表的路线：穴位画实心点，部位画贴体表的圆环，连线贴着身体走
+ * - 有体内关窍（cavity）的路线：整条用体内循行的画法，不被体表盖住；体内的关窍实心，体表的带圈
+ * - 连线支持 dashed 虚线与 flow 流光实线，loop=true 时另有三颗光点循环一周天
  * - 支持直接 3D 拾取站点
  */
 export class RouteSystem {
   public readonly group = new THREE.Group();
 
   private readonly reducedMotion: boolean;
+  private readonly xray: XrayLayer;
   private ink: SceneTheme;
 
   private overlay: RouteOverlay | null = null;
@@ -66,6 +75,7 @@ export class RouteSystem {
 
   private markers: MarkerVisual[] = [];
   private links: LinkVisual[] = [];
+  private inner: InnerVisual[] = [];
   private traces: TraceVisual[] = [];
   private loopDots: Array<{ mesh: THREE.Mesh; phase: number }> = [];
   private loopCurves: THREE.CatmullRomCurve3[] = [];
@@ -78,10 +88,9 @@ export class RouteSystem {
   private labelText: HTMLSpanElement;
 
   private readonly viewportUniform = { value: new THREE.Vector2(900, 600) };
+  private readonly timeUniform = { value: 0 };
   private readonly pointGeometry = new THREE.PlaneGeometry(1, 1);
   private readonly ringGeometry = new THREE.TorusGeometry(RING_RADIUS, RING_TUBE, 8, 32);
-  private readonly cavityCoreGeo = new THREE.SphereGeometry(0.032, 20, 14);
-  private readonly cavityHaloGeo = new THREE.TorusGeometry(0.052, 0.0042, 8, 36);
   private readonly dotGeometry = new THREE.SphereGeometry(0.015, 16, 12);
   private readonly dotMaterial = new THREE.MeshBasicMaterial({
     transparent: true,
@@ -96,7 +105,8 @@ export class RouteSystem {
   private readonly scratch = new THREE.Vector3();
   private readonly ringAxis = new THREE.Vector3(0, 0, 1);
 
-  constructor(container: HTMLElement, reducedMotion: boolean, initialInk: SceneTheme = 'dark') {
+  constructor(container: HTMLElement, xray: XrayLayer, reducedMotion: boolean, initialInk: SceneTheme = 'dark') {
+    this.xray = xray;
     this.reducedMotion = reducedMotion;
     this.ink = initialInk;
     this.group.name = 'RouteSystem';
@@ -144,15 +154,23 @@ export class RouteSystem {
     }
     const ghostColor = color.clone().lerp(new THREE.Color(isLight ? '#667572' : '#9ff3e6'), 0.45);
 
-    overlay.stations.forEach((station, stationIndex) => {
-      for (const marker of station.markers) {
-        this.markers.push(this.buildMarker(stationIndex, marker, color, ghostColor));
-      }
-    });
-
     for (const link of overlay.links) {
-      if (link.points.length < 2) continue;
-      this.links.push(this.buildLink(link.from, link.to, link.points, color, ghostColor, overlay.style));
+      if (link.points.length >= 2) this.links.push(this.buildLink(link.from, link.to, link.points));
+    }
+
+    const cavities = overlay.stations.flatMap((s, i) => (s.kind === 'cavity' ? [i] : []));
+    // 图里写的是给暗底用的亮金、亮青，画在浅底上要沉得多，否则线与底的对比不到 3:1
+    const innerInk = isLight ? color.clone().multiplyScalar(0.2) : strandColor(overlay.color, 'dark');
+    if (this.links.length && cavities.length) {
+      // 一处入里，前后几段就是连通的一路，整条同一种画法才看得出来龙去脉
+      this.addInner(overlay.stations.map((_, i) => i), this.links.map((l) => l.curve), innerInk);
+    } else {
+      for (const i of cavities) this.addInner([i], [], innerInk);
+      overlay.stations.forEach((station, i) => {
+        if (station.kind === 'cavity') return;
+        for (const marker of station.markers) this.markers.push(this.buildMarker(i, marker, color, ghostColor));
+      });
+      for (const link of this.links) this.addSurfaceLine(link, color, ghostColor, overlay.style);
     }
 
     // 闭环/流光模式（如丹道小周天河车）：沿全链路布置 3 颗缓慢循环的气机微光点
@@ -174,21 +192,21 @@ export class RouteSystem {
         this.loopDots.push({ mesh: m, phase: i / dotCount });
       }
     }
-    this.applyFocus(1);
+    this.applyFocus();
   }
 
   public focus(index: number | null): void {
     this.focusIndex = index;
     if (index === null) {
       this.hideLabel();
-      this.applyFocus(1);
+      this.applyFocus();
       return;
     }
     const station = this.overlay?.stations[index];
     if (station) {
       this.labelText.textContent = station.label;
     }
-    this.applyFocus(1);
+    this.applyFocus();
   }
 
   public startTrace(from: number, to: number): boolean {
@@ -220,33 +238,32 @@ export class RouteSystem {
   public projectStations(camera: THREE.Camera, width: number, height: number): RouteStationCandidate[] {
     if (!this.overlay) return [];
     const result: RouteStationCandidate[] = [];
-    for (const m of this.markers) {
-      this.scratch.set(...m.marker.position).project(camera);
-      if (this.scratch.z > 1 || !m.main.visible) continue;
-      const station = this.overlay.stations[m.station];
-      if (!station) continue;
-      result.push({
-        station: m.station,
-        label: station.label,
-        screenX: (this.scratch.x * 0.5 + 0.5) * width,
-        screenY: (-this.scratch.y * 0.5 + 0.5) * height,
-      });
-    }
+    this.overlay.stations.forEach((station, index) => {
+      if (!this.isShown(index)) return;
+      for (const marker of station.markers) {
+        this.scratch.set(...marker.position).project(camera);
+        if (this.scratch.z > 1) continue;
+        result.push({
+          station: index,
+          label: station.label,
+          screenX: (this.scratch.x * 0.5 + 0.5) * width,
+          screenY: (-this.scratch.y * 0.5 + 0.5) * height,
+        });
+      }
+    });
     return result;
+  }
+
+  /** 各步各讲一处的关窍只在讲到时露面，不然别的步骤里会冒出一个没有名字的点 */
+  private isShown(station: number): boolean {
+    return !this.overlay?.focusedOnly || station === this.focusIndex;
   }
 
   public update(timeSec: number): void {
     if (!this.overlay) return;
     const t = this.reducedMotion ? 0 : timeSec;
-
-    for (const l of this.links) {
-      (l.mat.uniforms['uTime'] as { value: number }).value = t;
-    }
-
-    if (this.focusIndex !== null) {
-      const scale = this.reducedMotion ? 1 : 1 + 0.3 * (0.5 + 0.5 * Math.sin(t * Math.PI * 2 * BREATHE_HZ));
-      this.applyFocus(scale);
-    }
+    this.timeUniform.value = t;
+    if (this.focusIndex !== null) this.applyFocus(t);
 
     // 闭环气机流点
     if (this.loopDots.length > 0 && this.loopTotalLength > 0.01) {
@@ -276,7 +293,8 @@ export class RouteSystem {
     }
   }
 
-  public updateLabel(camera: THREE.PerspectiveCamera, width: number, height: number): void {
+  /** taken 是画面上已经写了字的地方，名字要让开 */
+  public updateLabel(camera: THREE.PerspectiveCamera, width: number, height: number, taken: readonly ScreenBox[]): void {
     this.viewportUniform.value.set(width, height);
     if (!this.overlay) return;
     const station = this.focusIndex === null ? undefined : this.overlay.stations[this.focusIndex];
@@ -305,11 +323,12 @@ export class RouteSystem {
       { width: this.label.offsetWidth || 120, height: this.label.offsetHeight || 32 },
       { width, height },
       {
-        top: this.insets.top + 52,
+        top: this.insets.top,
         right: this.insets.right + 16,
         bottom: this.insets.bottom + 54,
         left: this.insets.left + 12,
       },
+      [...taken, { x: width - TOOLBAR.width, y: 0, ...TOOLBAR }],
     );
     this.label.style.transform = `translate3d(${pos.x}px, ${pos.y}px, 0)`;
     this.label.classList.add('visible');
@@ -322,8 +341,6 @@ export class RouteSystem {
     this.label.remove();
     this.pointGeometry.dispose();
     this.ringGeometry.dispose();
-    this.cavityCoreGeo.dispose();
-    this.cavityHaloGeo.dispose();
     this.dotGeometry.dispose();
     this.dotMaterial.dispose();
   }
@@ -332,37 +349,6 @@ export class RouteSystem {
     const pos = new THREE.Vector3(...marker.position);
     const normal = new THREE.Vector3(...marker.normal).normalize();
     const isLight = this.ink === 'light';
-
-    if (marker.kind === 'cavity') {
-      // 体内深层关窍（三丹田、黄庭、命门等）：内部光球 + 水平光环，始终透视可见
-      const grp = new THREE.Group();
-      grp.position.copy(pos);
-      const coreMat = new THREE.MeshBasicMaterial({
-        color: isLight ? color.clone() : color.clone().multiplyScalar(1.55),
-        transparent: true,
-        opacity: isLight ? 0.82 : 0.88,
-        depthTest: false,
-        depthWrite: false,
-        toneMapped: false,
-      });
-      const haloMat = new THREE.MeshBasicMaterial({
-        color: isLight ? color.clone() : new THREE.Color('#fff0b8').multiplyScalar(1.3),
-        transparent: true,
-        opacity: isLight ? 0.52 : 0.65,
-        depthTest: false,
-        depthWrite: false,
-        toneMapped: false,
-      });
-      const core = new THREE.Mesh(this.cavityCoreGeo, coreMat);
-      core.renderOrder = 42;
-      const halo = new THREE.Mesh(this.cavityHaloGeo, haloMat);
-      halo.rotation.x = Math.PI / 2;
-      halo.renderOrder = 43;
-      grp.add(core, halo);
-      this.group.add(grp);
-      this.ownedMaterials.push(coreMat, haloMat);
-      return { station, kind: 'cavity', marker, main: grp, ghost: null, mainUniforms: null, ghostUniforms: null, ringHalo: halo };
-    }
 
     if (marker.kind === 'landmark') {
       const mainMat = new THREE.MeshBasicMaterial({
@@ -396,7 +382,7 @@ export class RouteSystem {
       ghost.renderOrder = 43;
       this.group.add(main, ghost);
       this.ownedMaterials.push(mainMat, ghostMat);
-      return { station, kind: 'landmark', marker, main, ghost, mainUniforms: null, ghostUniforms: null };
+      return { station, main, ghost, mainUniforms: null, ghostUniforms: null };
     }
 
     const mainMat = this.buildPointMat(color, false);
@@ -409,7 +395,7 @@ export class RouteSystem {
     ghost.renderOrder = 43;
     this.group.add(main, ghost);
     this.ownedMaterials.push(mainMat, ghostMat);
-    return { station, kind: 'point', marker, main, ghost, mainUniforms: mainMat.uniforms, ghostUniforms: ghostMat.uniforms };
+    return { station, main, ghost, mainUniforms: mainMat.uniforms, ghostUniforms: ghostMat.uniforms };
   }
 
   /** 着色器画的线与点直接压在肤色上，比图例沉一档 */
@@ -483,21 +469,47 @@ export class RouteSystem {
     });
   }
 
-  private buildLink(
-    from: number,
-    to: number,
-    points: readonly Vec3[],
-    color: THREE.Color,
-    ghostColor: THREE.Color,
-    style: 'dashed' | 'flow',
-  ): LinkVisual {
-    const isLight = this.ink === 'light';
-    const curvePts = points.map((p) => new THREE.Vector3(...p));
-    const curve = new THREE.CatmullRomCurve3(curvePts);
-    const length = curve.getLength();
-    const geometry = new THREE.TubeGeometry(curve, Math.max(12, curvePts.length * 2), LINK_RADIUS, 6, false);
+  private buildLink(from: number, to: number, points: readonly Vec3[]): LinkVisual {
+    const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
+    const dot = new THREE.Mesh(this.dotGeometry, this.dotMaterial);
+    dot.renderOrder = 45;
+    dot.visible = false;
+    this.group.add(dot);
+    return { from, to, curve, length: curve.getLength(), dot };
+  }
 
+  private addInner(stations: readonly number[], curves: THREE.CatmullRomCurve3[], ink: THREE.Color): void {
+    const spots = stations.flatMap((key) =>
+      this.overlay!.stations[key]!.markers.map((m) => ({
+        key,
+        position: new THREE.Vector3(...m.position),
+        rank: m.kind === 'cavity' ? ('own' as const) : ('linked' as const),
+      })),
+    );
+    const bundle = new StrandBundle(this.xray.uniforms, curves.map((curve) => ({ curve })), spots, this.overlay!.style === 'flow');
+    bundle.setLook(ink);
+    this.group.add(bundle.group);
+    const window = this.xray.add(
+      curves.length ? curves.flatMap(spotsAlong) : spots.map(({ position }) => ({ position, radius: CAVITY_WINDOW })),
+    );
+    this.inner.push({ stations, bundle, window });
+  }
+
+  private addSurfaceLine({ curve, length }: LinkVisual, color: THREE.Color, ghostColor: THREE.Color, style: 'dashed' | 'flow'): void {
+    const isLight = this.ink === 'light';
+    const geometry = new THREE.TubeGeometry(curve, Math.max(12, curve.points.length * 2), LINK_RADIUS, 6, false);
     const isDashed = style === 'dashed';
+    const vertexShader = `
+      uniform vec2 uViewport;
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        float pxPerUnit = uViewport.y * projectionMatrix[1][1] / (2.0 * max(0.1, -mv.z));
+        mv.xyz += normalize(normalMatrix * normal) * max(0.0, ${LINK_MIN_PX.toFixed(1)} / pxPerUnit - ${LINK_RADIUS});
+        gl_Position = projectionMatrix * mv;
+      }
+    `;
     const mainMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -507,16 +519,11 @@ export class RouteSystem {
       uniforms: {
         uColor: { value: this.deepen(color) },
         uLength: { value: length },
-        uTime: { value: 0 },
+        uTime: this.timeUniform,
         uIsLight: { value: isLight ? 1.0 : 0.0 },
+        uViewport: this.viewportUniform,
       },
-      vertexShader: `
-        varying vec2 vUv;
-        void main() {
-          vUv = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
+      vertexShader,
       fragmentShader: isDashed
         ? `
         uniform vec3 uColor;
@@ -561,14 +568,9 @@ export class RouteSystem {
         uLength: { value: length },
         uAlpha: { value: isLight ? 0.28 : 0.26 },
         uScale: { value: isLight ? 0.85 : 0.24 },
+        uViewport: this.viewportUniform,
       },
-      vertexShader: `
-        varying vec2 vUv;
-        void main() {
-          vUv = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
+      vertexShader,
       fragmentShader: isDashed
         ? `
         uniform vec3 uShadowColor;
@@ -599,34 +601,29 @@ export class RouteSystem {
     main.renderOrder = 26;
     const ghost = new THREE.Mesh(geometry, ghostMat);
     ghost.renderOrder = 27;
-    const dot = new THREE.Mesh(this.dotGeometry, this.dotMaterial);
-    dot.renderOrder = 45;
-    dot.visible = false;
-
-    this.group.add(main, ghost, dot);
+    this.group.add(main, ghost);
     this.ownedGeometries.push(geometry);
     this.ownedMaterials.push(mainMat, ghostMat);
-    return { from, to, curve, length, main, ghost, mat: mainMat, dot };
   }
 
-  private applyFocus(scale: number): void {
+  private applyFocus(timeSec = 0): void {
+    const breathe = 1 + (this.reducedMotion ? 0 : 0.15 * (1 + Math.sin(timeSec * Math.PI * 2 * BREATHE_HZ)));
     for (const v of this.markers) {
-      const focused = this.focusIndex !== null && v.station === this.focusIndex;
-      // 连成一路的关窍一直都在；没有连线的只在讲到它的那一步露面，不然别的步骤里会冒出一个没有名字的点
-      v.main.visible = focused || this.links.length > 0;
-      if (v.ghost) v.ghost.visible = v.main.visible;
-      if (v.mainUniforms) {
-        (v.mainUniforms['uScale'] as { value: number }).value = focused ? scale : 1;
-        (v.mainUniforms['uBrightness'] as { value: number }).value = focused ? 1.65 : 1.0;
-        if (v.ghostUniforms) {
-          (v.ghostUniforms['uScale'] as { value: number }).value = focused ? scale : 1;
-          (v.ghostUniforms['uBrightness'] as { value: number }).value = focused ? 0.34 : 0.2;
-        }
+      const focused = v.station === this.focusIndex;
+      const scale = focused ? breathe : 1;
+      v.main.visible = v.ghost.visible = this.isShown(v.station);
+      if (v.mainUniforms && v.ghostUniforms) {
+        v.mainUniforms['uScale']!.value = v.ghostUniforms['uScale']!.value = scale;
+        v.mainUniforms['uBrightness']!.value = focused ? 1.65 : 1.0;
+        v.ghostUniforms['uBrightness']!.value = focused ? 0.34 : 0.2;
       } else {
-        v.main.scale.setScalar(focused ? scale : 1);
-        if (v.ghost) v.ghost.scale.setScalar(focused ? scale : 1);
-        if (v.ringHalo) v.ringHalo.scale.setScalar(focused ? 1 + (scale - 1) * 1.4 : 0.85);
+        v.main.scale.setScalar(scale);
+        v.ghost.scale.setScalar(scale);
       }
+    }
+    for (const { stations, bundle, window } of this.inner) {
+      bundle.group.visible = window.visible = stations.some((i) => this.isShown(i));
+      bundle.focus(this.focusIndex, timeSec);
     }
   }
 
@@ -635,15 +632,12 @@ export class RouteSystem {
   }
 
   private clearOverlayObjects(): void {
-    for (const l of this.links) {
-      l.dot.visible = false;
-      this.group.remove(l.main, l.ghost, l.dot);
+    this.group.clear();
+    for (const { bundle, window } of this.inner) {
+      bundle.dispose();
+      this.xray.remove(window);
     }
-    for (const m of this.markers) {
-      this.group.remove(m.main);
-      if (m.ghost) this.group.remove(m.ghost);
-    }
-    for (const ld of this.loopDots) this.group.remove(ld.mesh);
+    this.inner = [];
     this.links = [];
     this.markers = [];
     this.traces = [];

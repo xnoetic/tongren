@@ -70,11 +70,13 @@ export class XrayLayer {
 
   private readonly scene = new THREE.Scene();
   private readonly material: THREE.ShaderMaterial;
+  private readonly reducedMotion: boolean;
   /** 开合的进度，切换时渐变，不突然开一个洞 */
   private open = 0;
   private lastTime = -1;
 
-  constructor(private readonly reducedMotion: boolean) {
+  constructor(reducedMotion: boolean) {
+    this.reducedMotion = reducedMotion;
     this.target = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, generateMipmaps: false });
     this.uniforms = {
       uViewport: { value: new THREE.Vector2(900, 600) },

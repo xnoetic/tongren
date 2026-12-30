@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 
 import { RouteSystem } from '../../src/engine/routes.ts';
+import { XrayLayer } from '../../src/engine/xray.ts';
 import { buildStepRouteOverlay } from '../../src/landmarks.ts';
 import { validateWakeRoutes } from '../../src/routes/data.ts';
 import { getGroup, getRoute, routeIdFromSearch, routeOverlay, stationPoints } from '../../src/routes/model.ts';
@@ -33,7 +34,7 @@ test('dist/wake-routes.json 通过结构校验并可转为统一 RouteOverlay', 
   }
 });
 
-test('连成一路的关窍一直都在；没有连线的只在讲到它的那一步露面', () => {
+test('各步各讲一处的关窍只在讲到时露面；连成一路的和唤醒路线始终全部画出', () => {
   const element = () => ({ setAttribute() {}, append() {}, classList: { add() {}, remove() {} } });
   const realDocument = globalThis.document;
   globalThis.document = { createElement: element };
@@ -46,12 +47,14 @@ test('连成一路的关窍一直都在；没有连线的只在讲到它的那�
       { id: 'b', label: '下丹田', landmark: 'lower-dantian' },
       { id: 'c', label: '绛宫', landmark: 'jianggong' },
     ];
-    const shown = (style, run) => {
-      const system = new RouteSystem(element(), true, 'dark');
-      system.setOverlay(buildStepRouteOverlay(atlas, steps, 'left', { color: '#7fe7d8', style, loop: false }).overlay);
+    const draw = (overlay, run) => {
+      const system = new RouteSystem(element(), new XrayLayer(true), true, 'dark');
+      system.setOverlay(overlay);
       run(system);
-      return system.projectStations(camera, 600, 600).map((s) => s.station);
+      return [...new Set(system.projectStations(camera, 600, 600).map((s) => s.station))];
     };
+    const shown = (style, run) =>
+      draw(buildStepRouteOverlay(atlas, steps, 'left', { color: '#7fe7d8', style, loop: false }).overlay, run);
 
     assert.deepEqual(shown('none', () => {}), [], '还没讲到时不该有点');
     assert.deepEqual(shown('none', (s) => s.focus(1)), [1]);
@@ -59,6 +62,11 @@ test('连成一路的关窍一直都在；没有连线的只在讲到它的那�
     assert.deepEqual(shown('none', (s) => s.setInk('light')), [], '换明暗主题会重建，不能又冒出来');
     assert.deepEqual(shown('none', (s) => (s.focus(0), s.setInk('light'))), [0]);
     assert.deepEqual(shown('flow', () => {}), [0, 1, 2]);
+
+    for (const route of validateWakeRoutes(wakeRoutesRaw).routes) {
+      const all = route.stations.map((_, i) => i);
+      assert.deepEqual(draw(routeOverlay(route, '#4a7bd0', null), () => {}), all, `${route.name} 没有连线也要全部画出`);
+    }
   } finally {
     globalThis.document = realDocument;
   }

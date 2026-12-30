@@ -1,6 +1,6 @@
 import type { AtlasData, SceneTheme, Side, ViewportInsets } from '../types.ts';
 import type { ProjectedCalloutItem } from './overlays.ts';
-import { computeCardPlacement } from './math.ts';
+import { computeCardPlacement, type ScreenBox } from './math.ts';
 import { BLADDER_BRANCH_COLORS } from '../palette.ts';
 
 export interface ScreenPointInfo {
@@ -53,6 +53,8 @@ export class LabelsSystem {
   private onCalloutPick?: (pointRef: string) => void;
   /** 标注上一帧排在哪边：转动人偶时尽量留在原处，不来回跳 */
   private calloutSides = new Map<string, 'left' | 'right'>();
+  private calloutBoxes: ScreenBox[] = [];
+  private cardBox: ScreenBox | null = null;
 
   private branchLabels: HTMLDivElement[] = [];
   private hoverBadge: HTMLDivElement;
@@ -302,6 +304,7 @@ export class LabelsSystem {
       right: silhouette !== null && silhouette.right + margin + columnWidth.right <= safeRight,
     };
 
+    this.calloutBoxes = [];
     placed.forEach((p, i) => {
       const dom = this.calloutPool[i]!;
       const it = p.item;
@@ -325,6 +328,7 @@ export class LabelsSystem {
       }
       const ly = Math.max(safeTop, Math.min(safeBottom - 16, p.y));
       dom.label.style.transform = `translate3d(${lx}px, ${ly - 10}px, 0)`;
+      this.calloutBoxes.push({ x: lx, y: ly - 10, width: w, height: 20 });
 
       const stroke = it.kind === 'knot' || it.kind === 'bracket' ? accentStroke : it.kind === 'reference' ? mutedStroke : inkStroke;
       const reach = Math.hypot(anchorEndX - it.screenX, ly - it.screenY) || 1;
@@ -359,12 +363,18 @@ export class LabelsSystem {
     }
   }
 
+  /** 画面上已经写了字的地方 */
+  public get taken(): readonly ScreenBox[] {
+    return this.cardBox ? [...this.calloutBoxes, this.cardBox] : this.calloutBoxes;
+  }
+
   public updatePositions(
     viewportW: number,
     viewportH: number,
     pointScreenMap: Map<string, ScreenPointInfo>,
     branchPositions: Array<{ branch: 'inner' | 'outer'; screenX: number; screenY: number }>,
   ) {
+    this.cardBox = null;
     if (this.currentPointId) {
       const info = pointScreenMap.get(`${this.currentPointId}_${this.currentSide}`) || pointScreenMap.get(`${this.currentPointId}_left`);
       if (info && !info.isOccluded && !this.overview) {
@@ -372,6 +382,7 @@ export class LabelsSystem {
         const cardH = this.card.offsetHeight || 28;
         const layout = computeCardPlacement(info.screenX, info.screenY, cardW, cardH, viewportW, viewportH, this.insets, 40);
         this.card.style.transform = `translate3d(${layout.cardLeft}px, ${layout.cardTop}px, 0)`;
+        this.cardBox = { x: layout.cardLeft, y: layout.cardTop, width: cardW, height: cardH };
         this.card.style.opacity = '1';
 
         let cx = layout.cardLeft;

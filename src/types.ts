@@ -280,6 +280,8 @@ export interface RouteOverlay {
   color: string;
   style: 'dashed' | 'flow';
   loop?: boolean;
+  /** 各站互不相干时设为 true，只画正在讲的那一站；不设则全部画出 */
+  focusedOnly?: boolean;
   stations: RouteOverlayStation[];
   links: RouteOverlayLink[];
 }

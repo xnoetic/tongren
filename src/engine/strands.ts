@@ -23,7 +23,17 @@ const RANK_VALUE: Record<StationRank, number> = { own: 2, linked: 1, pass: 0 };
 export interface StrandStation {
   position: THREE.Vector3;
   rank: StationRank;
+  /** 用 focus 点亮时认的编号，同一站的几处写同一个 */
+  key?: number;
 }
+
+/** 讲到某一站时的涟漪：浅底朱红，深底鎏金，与选中的穴位一致 */
+const glsl = (hex: string, gain = 1) => `vec3(${new THREE.Color(hex).multiplyScalar(gain).toArray().map((v) => v.toFixed(4)).join(', ')})`;
+const RIPPLE_LIGHT = glsl('#b83227');
+const RIPPLE_DARK = glsl('#e8c66a', 1.6);
+/** 涟漪散到圈的几倍大 */
+const RIPPLE_REACH = 2.5;
+const RIPPLE_SECONDS = 2.2;
 
 /** 体内线的颜色。暗底上靛、紫一类本来就暗的颜色提亮些，才压得住窗里的深色 */
 export function strandColor(hex: string, ink: SceneTheme): THREE.Color {
@@ -172,10 +182,13 @@ const STRAND_FRAGMENT = `
 
 const NODE_VERTEX = `
   attribute vec4 aCentre;
+  attribute float aKey;
+  uniform float uFocus;
   varying vec2 vPos;
   varying float vRank;
   varying float vPx;
   varying float vNear;
+  varying float vFocus;
   ${COMMON_VERTEX}
   void main() {
     vec4 mv = modelViewMatrix * vec4(aCentre.xyz, 1.0);
@@ -185,8 +198,9 @@ const NODE_VERTEX = `
     // 所属的脏腑最大，所络的次之，路过的部位最小
     float base = clamp(0.0115 * ppu, 1.45, 3.4);
     vPx = base * (vRank > 1.5 ? 3.1 : vRank > 0.5 ? 2.7 : 1.9) + 2.0;
-    vPos = position.xy * vPx;
-    mv.xy += position.xy * (vPx / ppu);
+    vFocus = 1.0 - step(0.5, abs(aKey - uFocus));
+    vPos = position.xy * vPx * mix(1.0, ${RIPPLE_REACH.toFixed(1)}, vFocus);
+    mv.xy += vPos / ppu;
     // 往前让出圈的半径：远看时线加粗，不让的话线头会从圈里戳出来
     gl_Position = inFront(projectionMatrix * mv, mv.z + 0.03 + vPx / ppu);
   }
@@ -194,10 +208,16 @@ const NODE_VERTEX = `
 
 const NODE_FRAGMENT = `
   ${COMMON_FRAGMENT}
+  uniform float uRipple;
   varying vec2 vPos;
   varying float vRank;
   varying float vPx;
   varying float vNear;
+  varying float vFocus;
+  float ripple(float r, float t) {
+    float at = vPx * mix(1.0, ${(RIPPLE_REACH - 0.1).toFixed(1)}, t);
+    return (1.0 - smoothstep(0.6, 1.6, abs(r - at))) * (1.0 - t);
+  }
   void main() {
     float r = length(vPos);
     float aa = max(0.6, fwidth(r));
@@ -212,6 +232,9 @@ const NODE_FRAGMENT = `
     vec3 ink = mix(uInk, uWindow, (1.0 - vNear) * 0.22) * mix(1.15, 0.96, uIsLight);
     vec3 col = mix(uWindow, ink, clamp(disc * (1.0 - hollow) + core, 0.0, 1.0));
     float a = max(halo, disc);
+    float wave = vFocus * max(ripple(r, fract(uRipple)), ripple(r, fract(uRipple + 0.5)));
+    col = mix(mix(${RIPPLE_DARK}, ${RIPPLE_LIGHT}, uIsLight), col, a);
+    a = max(a, wave);
     if (a < 0.02) discard;
     gl_FragColor = vec4(col, a * strandAlpha());
     ${INK_OUTPUT}
@@ -220,7 +243,7 @@ const NODE_FRAGMENT = `
 
 /**
  * 一组同色的体内线：带描边的虚管，交叉处近的压住远的，箭头指明走向；每一站画一个圈。
- * 本经的体内循行、图例里的经别与支脉入里的一段，都用它画。
+ * 本经的体内循行、图例里的经别与支脉入里的一段、丹道的河车与关窍，都用它画。
  */
 export class StrandBundle {
   public readonly group = new THREE.Group();
@@ -228,31 +251,38 @@ export class StrandBundle {
   private readonly uniforms;
   /** 描边与站点圈，淡线不画 */
   private readonly trims: THREE.Mesh[] = [];
-  private readonly geometries: THREE.BufferGeometry[];
+  private readonly geometries: THREE.BufferGeometry[] = [];
   private readonly materials: THREE.ShaderMaterial[] = [];
 
-  /** solid 为真时虚线间的细丝加粗成连续的线，用来区分经别的一虚一实 */
+  /** solid 为真时画成等宽的实线，只留箭头：用来区分经别的一虚一实，也用于丹道的流光连线 */
   constructor(shared: XrayUniforms, strands: readonly Strand[], stations: readonly StrandStation[], solid = false) {
     this.uniforms = {
       ...shared,
       uInk: { value: new THREE.Color() },
       uFaint: { value: 0 },
-      uThread: { value: solid ? 0.8 : 0.34 },
+      uThread: { value: solid ? 1 : 0.34 },
+      uFocus: { value: -1 },
+      uRipple: { value: 0 },
     };
-    const tubes = strandGeometry(strands);
-    this.geometries = [tubes];
-    // 描边用外扩壳的背面：总在自己的线后面，却能压住更远的线
-    this.trims.push(this.tube(tubes, 1.5, 15, { side: THREE.BackSide }));
-    this.tube(tubes, 0, 15.1);
+    if (strands.length) {
+      const tubes = strandGeometry(strands);
+      this.geometries.push(tubes);
+      // 描边用外扩壳的背面：总在自己的线后面，却能压住更远的线
+      this.trims.push(this.tube(tubes, 1.5, 15, { side: THREE.BackSide }));
+      this.tube(tubes, 0, 15.1);
+      // 圈也画完后，把压到前面的深度换回真实位置，后画的体表线与穴位才能照常盖在内线上
+      this.tube(tubes, 1.5, 15.3, { colorWrite: false, depthFunc: THREE.AlwaysDepth, defines: { TRUE_DEPTH: '' } });
+    }
     if (stations.length) {
       const nodes = quadGeometry();
-      setInstances(nodes, stations, { aCentre: [4, (s) => [...s.position.toArray(), RANK_VALUE[s.rank]]] });
+      setInstances(nodes, stations.map((s, i) => ({ key: i, ...s })), {
+        aCentre: [4, (s) => [...s.position.toArray(), RANK_VALUE[s.rank]]],
+        aKey: [1, (s) => [s.key]],
+      });
       this.geometries.push(nodes);
       // 圈的边缘是半透明的，不写深度，免得给后画的穴位留一圈缺口
       this.trims.push(this.place(nodes, 15.2, { depthWrite: false, vertexShader: NODE_VERTEX, fragmentShader: NODE_FRAGMENT, uniforms: this.uniforms }));
     }
-    // 把压到前面的深度换回真实位置，后画的体表线与穴位才能照常盖在内线上
-    this.tube(tubes, 1.5, 15.3, { colorWrite: false, depthFunc: THREE.AlwaysDepth, defines: { TRUE_DEPTH: '' } });
   }
 
   private tube(geometry: THREE.BufferGeometry, halo: number, order: number, options: THREE.ShaderMaterialParameters = {}) {
@@ -278,6 +308,12 @@ export class StrandBundle {
     this.uniforms.uInk.value.copy(color);
     this.uniforms.uFaint.value = faint ? 0.34 : 0;
     for (const mesh of this.trims) mesh.visible = !faint;
+  }
+
+  /** 点亮某一站，null 为都不点；timeSec 推着涟漪往外走，不动时停在半途 */
+  public focus(key: number | null, timeSec = 0) {
+    this.uniforms.uFocus.value = key ?? -1;
+    this.uniforms.uRipple.value = (0.3 + timeSec / RIPPLE_SECONDS) % 1;
   }
 
   public dispose() {

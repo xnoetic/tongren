@@ -129,7 +129,7 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
   const guidesSystem = new GuidesSystem(reducedMotion, initialInk);
   scene.add(guidesSystem.group);
 
-  const routeSystem = new RouteSystem(container, reducedMotion, initialInk);
+  const routeSystem = new RouteSystem(container, xray, reducedMotion, initialInk);
   scene.add(routeSystem.group);
 
   let width = container.clientWidth || 640;
@@ -330,7 +330,7 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
       : null;
     labelsSystem.updateSideHints(facing, width, height);
 
-    routeSystem.updateLabel(cameraSystem.camera, width, height);
+    routeSystem.updateLabel(cameraSystem.camera, width, height, labelsSystem.taken);
     postSystem.render();
 
     rafId = requestAnimationFrame(renderFrame);
@@ -567,9 +567,9 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
       pointsSystem.dispose();
       overlaysSystem.dispose();
       organsSystem.dispose();
+      routeSystem.dispose();
       xray.dispose();
       labelsSystem.dispose();
-      routeSystem.dispose();
       pickingSystem.dispose();
       cameraSystem.dispose();
       postSystem.dispose();

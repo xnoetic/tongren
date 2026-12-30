@@ -10,7 +10,7 @@ import { buildStepRouteOverlay, LANDMARKS, resolveStepAnchor } from '../../src/l
 import { createTourState, updateTour, ringFraction } from '../../src/tour.ts';
 import { pitchForMeridian } from '../../src/audio/chime.ts';
 import { pitchFor, VoiceDebounceScheduler } from '../../src/audio/model.ts';
-import { computeCardPlacement, computeViewOffset, facesCamera, pickClosestPoint } from '../../src/engine/math.ts';
+import { computeCardPlacement, computeViewOffset, facesCamera, pickClosestPoint, placeLabel } from '../../src/engine/math.ts';
 import { resolveTcmNode, nodeCentroid, specNeedsTcmData } from '../../src/tcm.ts';
 import { restingOpacity } from '../../src/solidity.ts';
 
@@ -120,6 +120,16 @@ test('3D 拾取优先非遮挡穴位、卡片避让不出安全视口', () => {
   const [position, normal] = [data.points.BL1.positions[0], data.points.BL1.normals[0]];
   assert.equal(facesCamera({ position, normal, kind: 'point' }, [0, 0, 12]), true);
   assert.equal(facesCamera({ position, normal, kind: 'point' }, [0, 0, -12]), false);
+  // 肩峰在肩头：从身后看刚过轮廓边，圈还看得见，名字也要在
+  assert.equal(facesCamera({ position: [0.72, 1.78, -0.05], normal: [0.73, 0.67, 0.14], kind: 'landmark' }, [0, 0, -12]), true);
+
+  // 站名先放落点右上，被引线注字占了就换地方
+  const place = (...taken) => placeLabel({ x: 200, y: 200 }, { width: 100, height: 30 }, { width: 400, height: 400 }, { top: 0, right: 0, bottom: 0, left: 0 }, taken);
+  const upRight = { x: 214, y: 156, width: 100, height: 30 };
+  const downRight = { x: 214, y: 214, width: 100, height: 30 };
+  assert.deepEqual(place(), { x: 214, y: 156 });
+  assert.deepEqual(place(upRight), { x: 214, y: 214 });
+  assert.deepEqual(place(upRight, downRight), { x: 86, y: 156 });
 
   assert.equal(sideIndex(data.points.CV4, 'right'), 0, '中线穴左右共用索引 0');
   assert.equal(sideIndex(data.points.ST36, 'right'), 1, '双侧穴右侧取索引 1');

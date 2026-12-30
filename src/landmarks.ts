@@ -1,5 +1,5 @@
 // 丹道内景关窍与中医要位坐标字典（基于 body.glb 实测坐标系：Y 向上，正面 +Z，左侧 +X）。
-// 体内深层关窍以 cavity（半透明深层光球+水平晕环）呈现，与 WHO 体表标准穴位严格区分并标注「文献空间示意」。
+// 体内深层关窍标为 cavity，隔着身体也画得出来，与 WHO 体表标准穴位严格区分并标注「文献空间示意」。
 
 import type { AtlasData, CameraView, RouteOverlay, RouteOverlayLink, RouteOverlayStation, Side, Vec3 } from './types.ts';
 import { sideIndex } from './query.ts';
@@ -422,6 +422,7 @@ export function buildStepRouteOverlay(
       color: options.color,
       style: options.style === 'none' ? 'dashed' : options.style,
       loop: options.loop,
+      focusedOnly: links.length === 0,
       stations,
       links,
     },
