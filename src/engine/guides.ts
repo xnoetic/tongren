@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { INK_OUTPUT } from './ink.ts';
 import type { AtlasData, MeasureGuide, Meridian, PathAnchor, SceneTheme, Side, Vec3 } from '../types.ts';
 
 const ARROW_SPACING = 0.24;
@@ -75,7 +76,7 @@ export class GuidesSystem {
   private dummy = new THREE.Object3D();
   private cameraPosition = new THREE.Vector3(0, 0, 10);
 
-  constructor(reducedMotion: boolean, initialTheme: SceneTheme = 'dark') {
+  constructor(reducedMotion: boolean, initialInk: SceneTheme = 'dark') {
     this.reducedMotion = reducedMotion;
     this.group.name = 'GuidesSystem';
 
@@ -91,7 +92,6 @@ export class GuidesSystem {
     arrowGeometry.rotateX(Math.PI / 2);
 
     this.arrowMaterial = new THREE.MeshBasicMaterial({
-      color: new THREE.Color('#050b16'),
       transparent: true,
       opacity: 0.86,
       depthWrite: false,
@@ -109,7 +109,7 @@ export class GuidesSystem {
 
     this.traceHead = new THREE.Mesh(
       new THREE.SphereGeometry(0.014, 18, 12),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff4d6').multiplyScalar(2.2), transparent: true, depthTest: false, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false }),
     );
     this.traceHead.renderOrder = 44;
     this.traceHead.visible = false;
@@ -127,6 +127,7 @@ export class GuidesSystem {
         transparent: true,
         depthTest: false,
         depthWrite: false,
+        toneMapped: false,
         blending: THREE.AdditiveBlending,
         uniforms: { uColor: { value: new THREE.Color('#ffd98a').multiplyScalar(1.7) }, uScale: { value: 650 } },
         vertexShader: `
@@ -147,6 +148,7 @@ export class GuidesSystem {
             float d = length(gl_PointCoord - 0.5);
             if (d > 0.5) discard;
             gl_FragColor = vec4(uColor, smoothstep(0.5, 0.0, d) * vFade * 0.8);
+            ${INK_OUTPUT}
           }
         `,
       }),
@@ -157,22 +159,22 @@ export class GuidesSystem {
     this.group.add(this.traceTrail);
 
     this.rulerMaterial = new THREE.LineDashedMaterial({
-      color: new THREE.Color('#e8c66a').multiplyScalar(1.5),
       dashSize: 0.012,
       gapSize: 0.008,
       transparent: true,
       depthWrite: false,
+      toneMapped: false,
     });
-    this.rulerTickMaterial = new THREE.LineBasicMaterial({ color: new THREE.Color('#ffe2a0').multiplyScalar(1.6), transparent: true, depthWrite: false });
-    this.midlineMaterial = new THREE.LineBasicMaterial({ color: '#e8c66a', transparent: true, opacity: 0.48, depthWrite: false });
+    this.rulerTickMaterial = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false });
+    this.midlineMaterial = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.48, depthWrite: false, toneMapped: false });
     this.rulerGroup.renderOrder = 24;
     this.group.add(this.rulerGroup);
 
-    this.setTheme(initialTheme);
+    this.setInk(initialInk);
   }
 
-  public setTheme(theme: SceneTheme) {
-    const isLight = theme === 'light';
+  public setInk(ink: SceneTheme) {
+    const isLight = ink === 'light';
     this.arrowMaterial.color.set(isLight ? '#fffdf8' : '#050b16');
     this.rulerMaterial.color.set(isLight ? '#b83227' : '#e8c66a');
     if (!isLight) this.rulerMaterial.color.multiplyScalar(1.5);

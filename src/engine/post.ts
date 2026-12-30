@@ -17,6 +17,8 @@ import type { QualityTier, SceneTheme } from '../types.ts';
 export class PostProcessingSystem {
   public readonly renderer: THREE.WebGLRenderer;
   public composer: EffectComposer | null = null;
+  /** 主场景之前要先画好的东西（体内路线的透视遮罩）。连续渲染、暂停时补画和截图都走这里 */
+  public beforeRender: (() => void) | null = null;
 
   private scene: THREE.Scene;
   private camera: THREE.Camera;
@@ -72,8 +74,9 @@ export class PostProcessingSystem {
       this.composer.addPass(new RenderPass(this.scene, this.camera));
       this.bloomEffect = new BloomEffect({
         intensity: 0.78,
-        luminanceThreshold: 0.58,
-        luminanceSmoothing: 0.22,
+        // 只让线与穴点发光：肤色与铜面的高光都在这条线以下
+        luminanceThreshold: 0.86,
+        luminanceSmoothing: 0.16,
         mipmapBlur: true,
         radius: 0.65,
       });
@@ -119,6 +122,7 @@ export class PostProcessingSystem {
   }
 
   public render() {
+    this.beforeRender?.();
     if (this.theme === 'dark' && this.composer && this.currentTier !== 'low') {
       this.composer.render();
     } else {

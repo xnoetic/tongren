@@ -10,8 +10,9 @@ import { buildStepRouteOverlay, LANDMARKS, resolveStepAnchor } from '../../src/l
 import { createTourState, updateTour, ringFraction } from '../../src/tour.ts';
 import { pitchForMeridian } from '../../src/audio/chime.ts';
 import { pitchFor, VoiceDebounceScheduler } from '../../src/audio/model.ts';
-import { computeCardPlacement, computeViewOffset, pickClosestPoint } from '../../src/engine/math.ts';
+import { computeCardPlacement, computeViewOffset, facesCamera, pickClosestPoint } from '../../src/engine/math.ts';
 import { resolveTcmNode, nodeCentroid, specNeedsTcmData } from '../../src/tcm.ts';
+import { restingOpacity } from '../../src/solidity.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const atlasPath = resolve(root, 'dist/atlas.json');
@@ -115,6 +116,11 @@ test('3D 拾取优先非遮挡穴位、卡片避让不出安全视口', () => {
   assert.ok(card.cardLeft >= 18 && card.cardLeft + 180 <= 982);
   assert.ok(card.cardTop >= 18 && card.cardTop + 70 <= 782);
 
+  // 睛明在脸上：从身后看时不标，免得名字落在后颈
+  const [position, normal] = [data.points.BL1.positions[0], data.points.BL1.normals[0]];
+  assert.equal(facesCamera({ position, normal, kind: 'point' }, [0, 0, 12]), true);
+  assert.equal(facesCamera({ position, normal, kind: 'point' }, [0, 0, -12]), false);
+
   assert.equal(sideIndex(data.points.CV4, 'right'), 0, '中线穴左右共用索引 0');
   assert.equal(sideIndex(data.points.ST36, 'right'), 1, '双侧穴右侧取索引 1');
 });
@@ -152,4 +158,18 @@ test('dist/atlas-tcm.json 包含完整经外奇穴、脏腑与体表骨度标志
     meridians: [],
     steps: [{ id: 's1', label: '骨度', brackets: [{ from: 'ANAT:qianfaji', to: 'ANAT:houfaji', label: '12寸' }], detail: 'd', quote: 'q' }],
   }), true);
+});
+
+test('人偶默认有多实：写实与铜质是不透光的材料，玉质按图的种类透光', () => {
+  for (const style of ['realistic', 'bronze']) {
+    assert.equal(restingOpacity(style, 'meridian'), 1);
+    assert.equal(restingOpacity(style, 'sinew', 0.68), 1, '0.6 以上按实心画');
+    assert.equal(restingOpacity(style, 'meridian', 0.6), 1);
+    assert.equal(restingOpacity(style, 'meridian', 0.4), 0.4, '写得更淡，当作有意要透');
+    assert.equal(restingOpacity(style, 'meridian', 0.02), 0.15);
+  }
+  assert.equal(restingOpacity('jade', 'meridian', 0.72), 0.72, '玉质照写的来');
+  assert.equal(restingOpacity('jade', 'meridian', 3), 1);
+  assert.equal(restingOpacity('jade', 'meridian'), 0.62);
+  assert.ok(restingOpacity('jade', 'divergent') < restingOpacity('jade', 'cutaneous'), '看经别要透，看皮部要实');
 });

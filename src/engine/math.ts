@@ -172,6 +172,11 @@ export function nearestMarker(markers: readonly RouteOverlayMarker[], camera: Ve
   return best;
 }
 
+/** 体表上的标记是不是朝着镜头 */
+export function facesCamera({ position, normal }: RouteOverlayMarker, camera: Vec3): boolean {
+  return position.reduce((sum, p, i) => sum + (camera[i]! - p) * normal[i]!, 0) > 0;
+}
+
 export function placeLabel(
   anchor: { x: number; y: number },
   size: { width: number; height: number },

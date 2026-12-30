@@ -291,7 +291,8 @@ html:has(.dx-ma-dialog[open]) { background: var(--paper); }
 .dx-atlas-branch-badge { opacity: 0; }
 .dx-atlas-ruler-badge { opacity: 0; color: var(--accent-text); transition: opacity 200ms ease; }
 .dx-atlas-side-hint { color: var(--ink-2); opacity: 0; transition: opacity 300ms ease; }
-.dx-atlas-route-label { opacity: 0; transition: opacity 180ms ease; }
+/* 画布带遮罩，自成一层；不抬高就压在画布底下 */
+.dx-atlas-route-label { z-index: 1; opacity: 0; transition: opacity 180ms ease; }
 .dx-atlas-route-label.visible { opacity: 1; }
 
 /* ---- 多标注引线（无底框，纸色描边托住，呼应古籍原图引线注字） ---- */
@@ -303,7 +304,7 @@ html:has(.dx-ma-dialog[open]) { background: var(--paper); }
   white-space: nowrap;
   font: 500 0.8125rem/1.35 var(--serif);
   color: var(--ink);
-  background: color-mix(in oklch, var(--ma-surface, var(--paper)) 74%, transparent);
+  background: color-mix(in srgb, var(--ma-surface, var(--paper)) 74%, transparent);
   text-shadow: 0 0 3px var(--ma-surface), 0 0 6px var(--ma-surface);
   opacity: 0;
   transition: opacity 150ms ease, color 140ms ease;
@@ -312,6 +313,8 @@ html:has(.dx-ma-dialog[open]) { background: var(--paper); }
 .dx-ma-layout .dx-atlas-callout.is-bracket { font: 500 0.75rem/1.3 var(--sans); font-variant-numeric: tabular-nums; color: var(--accent-text); }
 .dx-ma-layout .dx-atlas-callout.is-reference { font: 400 0.75rem/1.3 var(--sans); color: var(--ink-2); }
 .dx-ma-layout .dx-atlas-callout.is-organ { font: 500 0.8125rem/1.35 var(--serif); color: var(--ink); }
+.dx-ma-layout .dx-atlas-callout.is-own { font-weight: 700; }
+.dx-ma-layout .dx-atlas-callout.is-pass { font-weight: 400; color: var(--ink-2); }
 .dx-ma-layout .dx-atlas-callout.is-clickable:hover { color: var(--accent-text); text-decoration: underline; text-underline-offset: 0.25em; }
 
 /* ---- 原书扫描图对照弹窗 ---- */
@@ -323,7 +326,7 @@ html:has(.dx-ma-dialog[open]) { background: var(--paper); }
   box-shadow: 0 1.25rem 3.5rem -1rem var(--cast);
   overflow: hidden;
 }
-.dx-ma-orig-dialog::backdrop { background: color-mix(in oklch, var(--ground, #000) 68%, transparent); }
+.dx-ma-orig-dialog::backdrop { background: color-mix(in srgb, var(--ground, #000) 68%, transparent); }
 .dx-ma-orig-box { display: flex; flex-direction: column; max-height: 92dvh; }
 .dx-ma-orig-head {
   flex: none; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;

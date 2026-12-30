@@ -17,6 +17,7 @@ import { createMeridianEngine, type MeridianEngine } from './engine/engine.ts';
 import { BLADDER_BRANCH_LABELS, meridianColor } from './palette.ts';
 import { getMeridian, getMeridianPointIds, searchPoints, sideIndex } from './query.ts';
 import { buildStepRouteOverlay } from './landmarks.ts';
+import { restingOpacity } from './solidity.ts';
 import { resolveTcmNode, specNeedsTcmData } from './tcm.ts';
 import { createTourState, ringFraction, updateTour, type TourState } from './tour.ts';
 import { ChimeSynth, pitchForMeridian } from './audio/chime.ts';
@@ -251,10 +252,10 @@ export function mountMeridianArtifact(
   let drawerOpen = false;
 
   const artifactMode: MeridianMode = spec.mode ?? 'meridian';
-  const defaultOpacity = artifactMode === 'divergent' ? 0.46 : artifactMode === 'sinew' ? 0.64 : artifactMode === 'cutaneous' ? 0.82 : 0.72;
   let mode: CaptionMode = 'step';
   let bodyStyle: BodyStyle = spec.style ?? (spec.preset === 'rendu' || artifactMode === 'divergent' ? 'jade' : 'realistic');
-  let bodyOpacity = typeof spec.opacity === 'number' ? Math.max(0.15, Math.min(1, spec.opacity)) : (bodyStyle === 'jade' && artifactMode === 'meridian' ? 0.62 : defaultOpacity);
+  let bodyOpacity = restingOpacity(bodyStyle, artifactMode, spec.opacity);
+  let opacityTouched = false;
   let side: Side = spec.side === 'right' ? 'right' : 'left';
   let showInternal = spec.showInternal ?? (spec.preset === 'twelve' || artifactMode === 'divergent');
   let showGuides = spec.showGuides ?? (artifactMode === 'meridian');
@@ -458,6 +459,22 @@ export function mountMeridianArtifact(
     void va.unlock().then(() => va.announcePoint(pointId));
   }
 
+  /** 体内路线旁边要画脏腑的样子，脏腑数据等到用时才取；取不到就只画线 */
+  function loadOrgans() {
+    if (!showInternal || tcmData) return;
+    void loadTcmData(config.tcmUrl).then((loaded) => {
+      if (!loaded || disposed || tcmData) return;
+      tcmData = loaded;
+      engine?.setTcmData(loaded);
+    });
+  }
+
+  function showInternalRoutes(visible: boolean) {
+    showInternal = visible;
+    engine?.setInternalVisible(visible);
+    loadOrgans();
+  }
+
   /** 把 tour.index 指着的那一步画出来 */
   function applyStep(opts: { fly?: boolean; trace?: boolean; chime?: boolean; initial?: boolean } = {}) {
     const st = activeStep();
@@ -472,10 +489,7 @@ export function mountMeridianArtifact(
       : [...stMeridians];
     currentMeridian = st.meridians?.[0] ?? spec.focusMeridian ?? visibleMeridians[0] ?? 'lu';
 
-    if (typeof st.showInternal === 'boolean') {
-      showInternal = st.showInternal;
-      engine?.setInternalVisible(showInternal);
-    }
+    if (typeof st.showInternal === 'boolean') showInternalRoutes(st.showInternal);
 
     const stAllPoints = st.points ?? [];
     const stWhoPoints = stAllPoints.filter((id) => !id.startsWith('EX-'));
@@ -903,6 +917,12 @@ export function mountMeridianArtifact(
         bodyStyle = val;
         for (const [k, node] of styleButtons) node.setAttribute('aria-pressed', String(k === val));
         engine?.setBodyStyle(val);
+        // 各种材质合适的浓淡不一样；读者自己拖过，就留着读者的
+        if (!opacityTouched) {
+          bodyOpacity = restingOpacity(val, artifactMode, spec.opacity);
+          range.value = String(Math.round(bodyOpacity * 100));
+          engine?.setBodyOpacity(bodyOpacity);
+        }
       });
       styleButtons.set(val, b);
     }
@@ -920,6 +940,7 @@ export function mountMeridianArtifact(
 
     const range = el('input', { type: 'range', min: '15', max: '100', step: '1', value: String(Math.round(bodyOpacity * 100)), 'aria-label': '人偶浓淡' });
     range.addEventListener('input', () => {
+      opacityTouched = true;
       bodyOpacity = Number(range.value) / 100;
       engine?.setBodyOpacity(bodyOpacity);
     });
@@ -932,7 +953,7 @@ export function mountMeridianArtifact(
       });
       return b;
     };
-    const internal = toggle('体内路线', () => showInternal, (v) => { showInternal = v; engine?.setInternalVisible(v); });
+    const internal = toggle('体内路线', () => showInternal, showInternalRoutes);
     const guides = toggle('流向与量尺', () => showGuides, (v) => { showGuides = v; engine?.setGuidesVisible(v); });
     const sound = toggle('五音', () => !audio.isMuted(), (v) => {
       audio.setMuted(!v);
@@ -1052,6 +1073,7 @@ export function mountMeridianArtifact(
       placeholder.hidden = true;
       rebuildRouteOverlay();
       applyStep({ fly: false, initial: true });
+      loadOrgans();
       engine.resize();
     } catch {
       engine?.dispose();

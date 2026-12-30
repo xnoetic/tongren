@@ -84,6 +84,25 @@ test('前臂、手足各穴落在应在的一面', () => {
   for (const id of ['GB34', 'GB35', 'GB36', 'GB37', 'GB39', 'BL58', 'BL59']) assert.ok(normal(id)[0] > 0, `${id} 应在小腿外侧`);
 });
 
+test('腕部桡动脉沟：经渠与太渊在同一条沟里，太渊比阳溪偏掌侧', () => {
+  // 以腕横纹中点（大陵）为 0°，向桡侧为正，绕前臂轴线量方位
+  const [elbow, wrist] = [at(ELBOW), at(WRIST)];
+  const axis = sub(wrist, elbow).map((v, _, a) => v / Math.hypot(...a));
+  const across = (p) => {
+    const d = sub(p, wrist);
+    return d.map((v, i) => v - dot(d, axis) * axis[i]);
+  };
+  const unit = (v) => v.map((x) => x / Math.hypot(...v));
+  const front = unit(across(at('PC7')));
+  const towardThumb = across(at('LI5'));
+  const radial = unit(towardThumb.map((v, i) => v - dot(towardThumb, front) * front[i]));
+  const azimuth = (id) => (Math.atan2(dot(across(at(id)), radial), dot(across(at(id)), front)) * 180) / Math.PI;
+  const [jingqu, taiyuan, yangxi] = ['LU8', 'LU9', 'LI5'].map(azimuth);
+  if (process.env.CALIB_REPORT) console.log('腕部方位', { jingqu, taiyuan, yangxi });
+  assert.ok(Math.abs(taiyuan - jingqu) < 20, `太渊 ${taiyuan.toFixed(0)}°，经渠 ${jingqu.toFixed(0)}°，应在同一条沟里`);
+  assert.ok(yangxi - taiyuan > 25, `太渊 ${taiyuan.toFixed(0)}°，阳溪 ${yangxi.toFixed(0)}°，太渊应在掌侧`);
+});
+
 test('指趾端、指缝、关节处的奇穴与同处十四经穴互相吻合', () => {
   assert.ok(dist(extra('EX-SHIXUAN', 2), at('PC9')) < 0.02, '十宣中指端即中冲');
   ['LU11', 'LI1', 'PC9', 'TE1', 'SI1'].forEach((id, i) => assert.ok(dist(extra('EX-SHIXUAN', i), at(id)) < 0.06, `十宣第 ${i + 1} 指应在 ${id} 同一指端`));

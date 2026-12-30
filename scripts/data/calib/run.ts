@@ -1,6 +1,6 @@
 // 穴位标定：按骨度分寸与本模型实测体表标志计算 361 穴（左侧计算，右侧沿法向镜像贴面），
 // 生成十四经与奇经八脉的体表路线（穴位 + 航点，沿体表逐段细分，转角圆滑），写回 source/atlas.yml；
-// 体内循行示意与旧体表穴位重合的端点同步改到新位置（source/internal-routes.json）。
+// 体内循行示意的站点按同一套标志与脏腑位置重算（source/internal-routes.json，站名、次序、出处不动）。
 // 运行：node scripts/data/calib/run.ts，之后 node scripts/data/build.ts
 import { readFileSync, writeFileSync } from 'node:fs';
 import { load, dump } from 'js-yaml';
@@ -9,6 +9,8 @@ import { headPoints } from './head.ts';
 import { trunkPoints } from './trunk.ts';
 import { limbPoints } from './limbs.ts';
 import { routes, type Token } from './routes.ts';
+import { internalStations } from './internal.ts';
+import { organs } from './organs.ts';
 
 interface RawPoint {
   id: string;
@@ -22,6 +24,7 @@ interface RawMeridian {
 }
 interface InternalBranch {
   label: string;
+  stations?: string[];
   points: V[];
 }
 
@@ -44,13 +47,11 @@ function mirror(p: V): V {
 // 1. 穴位
 const left: Record<string, V> = { ...headPoints(), ...trunkPoints(), ...limbPoints() };
 const positions: Record<string, V[]> = {};
-const oldPositions: Record<string, V[]> = {};
 let moved = 0;
 for (const m of raw.meridians) {
   for (const p of m.points ?? []) {
     const l = left[p.id];
     if (!l) throw new Error(`未标定的穴位: ${p.id}`);
-    oldPositions[p.id] = p.positions;
     positions[p.id] = p.positions.length > 1 ? [l, mirror(l)] : [l];
     moved += dist(p.positions[0]!, l);
     p.positions = positions[p.id]!.map(round);
@@ -162,30 +163,23 @@ for (const m of raw.meridians) {
   m.paths = paths;
 }
 
-// 3. 体内循行示意：与旧体表穴位重合（< 0.05）的端点改到该穴新位置
+// 3. 体内循行示意：站点按标定后的穴位与脏腑位置重算；站名必须与 label 逐字一致，对不上就停
 const internal = JSON.parse(readFileSync(internalPath, 'utf8')) as Record<string, { branches: InternalBranch[] }>;
-const snapped: string[] = [];
+const at = (id: string, side: 0 | 1 = 0): V => positions[id]![side]!;
+const stations = internalStations(at, organs(at));
+let internalMoved = 0;
+let internalCount = 0;
 for (const [mid, route] of Object.entries(internal)) {
-  for (const branch of route.branches) {
-    branch.points = branch.points.map((q) => {
-      let best: V | null = null;
-      let bestId = '';
-      let bd = 0.05;
-      for (const [id, ps] of Object.entries(oldPositions)) {
-        ps.forEach((p, i) => {
-          const d = dist(q, p);
-          if (d < bd) {
-            bd = d;
-            best = positions[id]![i]!;
-            bestId = `${id}${ps.length > 1 ? (i ? 'R' : 'L') : ''}`;
-          }
-        });
-      }
-      if (!best) return q;
-      snapped.push(`${mid} ${q.join(',')} → ${bestId}`);
-      return round(best);
-    });
-  }
+  const table = stations[mid];
+  if (!table || table.length !== route.branches.length) throw new Error(`${mid} 体内循行的段数与站点表不一致`);
+  route.branches = route.branches.map((branch, i) => {
+    const line = table[i]!;
+    const names = line.map(([name]) => name).filter(Boolean).join('→');
+    if (names !== branch.label.split('：')[1]) throw new Error(`${mid} 体内循行站名不符：${branch.label} / ${names}`);
+    if (branch.points.length === line.length) line.forEach(([, p], k) => (internalMoved += dist(p, branch.points[k]!)));
+    internalCount += line.length;
+    return { label: branch.label, stations: line.map(([name]) => name), points: line.map(([, p]) => round(p)) };
+  });
 }
 
 writeFileSync(ymlPath, `---\n${dump(raw, { flowLevel: 5, lineWidth: -1, noRefs: true })}`);
@@ -193,5 +187,5 @@ writeFileSync(internalPath, `${JSON.stringify(internal, null, 2)}\n`);
 
 console.log(`穴位 ${Object.keys(positions).length} 个，平均移动 ${(moved / Object.keys(positions).length).toFixed(3)}`);
 console.log(`路线 ${raw.meridians.reduce((n, m) => n + (m.paths?.length ?? 0), 0)} 条，顶点 ${vertexCount} 个`);
-console.log(`体内循行端点改接 ${snapped.length} 处：\n  ${snapped.join('\n  ')}`);
+console.log(`体内循行 ${Object.keys(internal).length} 经 ${internalCount} 站，累计移动 ${internalMoved.toFixed(2)}`);
 if (warnings.length) console.log(`路线待查（两控制点间体表明显外凸或跳面）${warnings.length} 处：\n  ${warnings.join('\n  ')}`);

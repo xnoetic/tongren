@@ -9,6 +9,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { F, B, L, hit, near, normalAt, lerp, add, dist, vec } from './calib/geo.ts';
 import { SEGMENTS } from './calib/limbs.ts';
+import { organs as organTable } from './calib/organs.ts';
 import {
   ACROMION, AXILLARY_FOLD, FIBULAR_HEAD, FINGERS, FINGER_TIPS, FINGER_WEBS, LATERAL_MALLEOLUS, MEDIAL_MALLEOLUS,
   OLECRANON, PATELLA, THUMB, TOE_TIPS, TOE_WEBS, TROCHANTER,
@@ -284,133 +285,12 @@ extraPoints['EX-LANWEI'] = makeEntry('阑尾穴', '小腿前外侧', '在足三�
 extraPoints['EX-LINGHOU'] = makeEntry('陵后', '小腿外侧', '在腓骨小头后缘，阳陵泉后下方凹陷中。', [L(FIBULAR_HEAD[1] - 0.03, -0.285)]);
 
 // ---------- 2. 体内脏腑与深层结构（ORG:*） ----------
-// 基于 body.glb 胸腹坐标系：肩 y≈1.75，乳 y≈1.24，膈 y≈1.05，脐 y≈0.62，耻骨 y≈0.18，z∈[-0.35, +0.30]
-const organs = {
-  fei: {
-    name: '肺',
-    position: [0.0, 1.38, 0.02],
-    color: '#9db4cc',
-    lobes: [
-      { pos: [0.24, 1.38, 0.02], radii: [0.17, 0.28, 0.14] },
-      { pos: [-0.24, 1.38, 0.02], radii: [0.18, 0.29, 0.14] },
-    ],
-  },
-  xin: {
-    name: '心',
-    position: [0.07, 1.24, 0.06],
-    color: '#d95b5b',
-    lobes: [
-      { pos: [0.07, 1.24, 0.06], radii: [0.12, 0.14, 0.11] },
-    ],
-  },
-  xinbao: {
-    name: '心包',
-    position: [0.06, 1.24, 0.06],
-    color: '#c95c8c',
-    lobes: [
-      { pos: [0.06, 1.24, 0.06], radii: [0.145, 0.165, 0.13] },
-    ],
-  },
-  ge: {
-    name: '膈（贲）',
-    position: [0.0, 1.07, 0.03],
-    color: '#c48f65',
-    lobes: [
-      { pos: [0.0, 1.07, 0.03], radii: [0.36, 0.055, 0.18] },
-    ],
-  },
-  gan: {
-    name: '肝',
-    position: [-0.18, 0.96, 0.06],
-    color: '#4ea67e',
-    lobes: [
-      { pos: [-0.18, 0.96, 0.06], radii: [0.20, 0.13, 0.13] },
-    ],
-  },
-  dan: {
-    name: '胆',
-    position: [-0.16, 0.85, 0.10],
-    color: '#5ec996',
-    lobes: [
-      { pos: [-0.16, 0.85, 0.10], radii: [0.055, 0.075, 0.055] },
-    ],
-  },
-  wei: {
-    name: '胃',
-    position: [0.13, 0.90, 0.06],
-    color: '#d9a441',
-    lobes: [
-      { pos: [0.13, 0.90, 0.06], radii: [0.14, 0.14, 0.11] },
-    ],
-  },
-  pi: {
-    name: '脾',
-    position: [0.27, 0.94, -0.02],
-    color: '#c48836',
-    lobes: [
-      { pos: [0.27, 0.94, -0.02], radii: [0.09, 0.11, 0.08] },
-    ],
-  },
-  dachang: {
-    name: '大肠',
-    position: [0.0, 0.56, 0.05],
-    color: '#cbb894',
-    lobes: [
-      { pos: [0.0, 0.72, 0.08], radii: [0.27, 0.06, 0.06] },
-      { pos: [0.24, 0.54, 0.05], radii: [0.065, 0.18, 0.065] },
-      { pos: [-0.24, 0.54, 0.05], radii: [0.065, 0.18, 0.065] },
-    ],
-  },
-  xiaochang: {
-    name: '小肠',
-    position: [0.0, 0.52, 0.08],
-    color: '#df7a5a',
-    lobes: [
-      { pos: [0.0, 0.52, 0.08], radii: [0.18, 0.15, 0.10] },
-    ],
-  },
-  shen: {
-    name: '肾',
-    position: [0.0, 0.74, -0.14],
-    color: '#6b67cc',
-    lobes: [
-      { pos: [0.16, 0.76, -0.14], radii: [0.075, 0.115, 0.065] },
-      { pos: [-0.16, 0.72, -0.14], radii: [0.075, 0.115, 0.065] },
-    ],
-  },
-  pangguang: {
-    name: '膀胱',
-    position: [0.0, 0.25, 0.11],
-    color: '#4e9be0',
-    lobes: [
-      { pos: [0.0, 0.25, 0.11], radii: [0.10, 0.085, 0.09] },
-    ],
-  },
-  sanjiao: {
-    name: '三焦',
-    position: [0.0, 0.92, 0.04],
-    color: '#e69b67',
-    lobes: [
-      { pos: [0.0, 1.32, 0.04], radii: [0.22, 0.14, 0.11] },
-      { pos: [0.0, 0.90, 0.05], radii: [0.22, 0.14, 0.11] },
-      { pos: [0.0, 0.44, 0.06], radii: [0.20, 0.14, 0.10] },
-    ],
-  },
-  shangjiao: { name: '上焦', position: [0.0, 1.32, 0.04], color: '#e69b67', lobes: [{ pos: [0.0, 1.32, 0.04], radii: [0.22, 0.15, 0.11] }] },
-  zhongjiao: { name: '中焦', position: [0.0, 0.92, 0.05], color: '#d9a441', lobes: [{ pos: [0.0, 0.92, 0.05], radii: [0.22, 0.14, 0.11] }] },
-  xiajiao:   { name: '下焦', position: [0.0, 0.42, 0.06], color: '#6b67cc', lobes: [{ pos: [0.0, 0.42, 0.06], radii: [0.20, 0.14, 0.10] }] },
-  hou:       { name: '喉',   position: [0.0, 1.94, 0.08], color: '#a8c2d4', lobes: [{ pos: [0.0, 1.94, 0.08], radii: [0.055, 0.12, 0.055] }] },
-  yan:       { name: '咽',   position: [0.0, 2.04, 0.03], color: '#a8c2d4', lobes: [{ pos: [0.0, 2.04, 0.03], radii: [0.055, 0.10, 0.055] }] },
-  xiongzhong:{ name: '胸中', position: [0.0, 1.34, 0.06], color: '#e8c66a', lobes: [{ pos: [0.0, 1.34, 0.06], radii: [0.16, 0.14, 0.11] }] },
-  xiongjinei:{ name: '胸脊内', position: [0.0, 1.32, -0.22], color: '#7b9acc', lobes: [{ pos: [0.0, 1.32, -0.22], radii: [0.06, 0.24, 0.06] }] },
-  yaojinei:  { name: '腰脊内', position: [0.0, 0.66, -0.18], color: '#7b9acc', lobes: [{ pos: [0.0, 0.66, -0.18], radii: [0.065, 0.20, 0.065] }] },
-  baogong:   { name: '胞宫', position: [0.0, 0.27, 0.02], color: '#d484b8', lobes: [{ pos: [0.0, 0.27, 0.02], radii: [0.09, 0.09, 0.08] }] },
-  gang:      { name: '肛',   position: [0.0, -0.14, -0.12], color: '#b59472', lobes: [{ pos: [0.0, -0.14, -0.12], radii: [0.05, 0.06, 0.05] }] },
-  nao:       { name: '脑',   position: [0.0, 2.58, -0.02], color: '#c4b8e6', lobes: [{ pos: [0.0, 2.58, -0.02], radii: [0.15, 0.14, 0.17] }] },
-  muxi:      { name: '目系', position: [0.09, 2.48, 0.22], color: '#7ec4cf', lobes: [{ pos: [0.09, 2.48, 0.22], radii: [0.045, 0.04, 0.06] }] },
-  erzhong:   { name: '耳中', position: [0.21, 2.40, 0.02], color: '#c9a675', lobes: [{ pos: [0.21, 2.40, 0.02], radii: [0.04, 0.04, 0.04] }] },
-  sheben:    { name: '舌本', position: [0.0, 2.16, 0.14], color: '#cf7c7c', lobes: [{ pos: [0.0, 2.16, 0.14], radii: [0.055, 0.045, 0.065] }] },
-};
+const organs = Object.fromEntries(
+  Object.entries(organTable(pt)).map(([id, organ]) => [
+    id,
+    { ...organ, position: organ.position.map(r4), lobes: organ.lobes.map((l) => ({ pos: l.pos.map(r4), radii: l.radii.map(r4) })) },
+  ]),
+);
 
 // ---------- 3. 体表骨度与解剖标志（ANAT:*） ----------
 const anatomy = {};

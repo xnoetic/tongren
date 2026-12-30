@@ -12,15 +12,27 @@
 ## 核心能力
 
 - **权威经穴与扩展空间数据底座**：
-  - 十二正经 + 奇经八脉共 **20 条经脉**、**361 个 WHO 西太区 2008 标准穴位**、309 穴循经序列、体内属络示意与骨度分寸标尺（`source/atlas.yml` → `dist/atlas.json`）。
+  - 十二正经 + 奇经八脉共 **20 条经脉**、**361 个 WHO 西太区 2008 标准穴位**、309 穴循经序列、体内属络示意与骨度分寸标尺（`source/atlas.yml` → `dist/atlas.json`）。坐标不手填：肩峰、鹰嘴、髂前上棘、大转子、髌骨、踝尖、指节等体表标志在人体网格上实测（`scripts/data/calib/landmarks.ts`），标定脚本从标志起按定位原文的分寸逐穴落到体表（`npm run calib`）。
   - **70 处经外奇穴**（含四神聪、胸/腰夹脊、八邪、十宣等多点组穴）、**27 处体内脏腑深层结构**与 **44 处体表骨度/解剖标志**（`scripts/data/build-tcm-data.mjs` → `dist/atlas-tcm.json`）。
   - **21 处丹道内景关窍与中医要位**（下丹田、后三关、泥丸、玄关、鹊桥、寸口等）与闭环河车流光路线。
   - **5 条唤醒穴位路线**（`source/wake-routes.yml` → `dist/wake-routes.json`）与 **361 穴 + 5 路线段真人感普通话语音**（`assets/voice/`）。
-  - **CC0 写实人体表面模型**（`assets/models/body.glb`，18 万三角面、AO 烘焙、`meshopt` 压缩至 810 KB）。
+  - **CC0 写实人体表面模型**（`assets/models/body.glb`，18 万三角面，环境光遮蔽与曲率、厚度、血色、毛发烘进顶点属性，`meshopt` 压缩至 946 KB）。
 - **三维交互与中医语义渲染引擎（Three.js + postprocessing）**：
-  - 写实 / 玉质 / 古铜人三种材质，自适应明暗双主题（朱批明 / 铜镜暗）与纸面无缝融合。
-  - 11 视角预设与局部自动框景（`frameTargets`），WebGL 2 槽活跃池快照回收与无 WebGL 文字降级。
-  - 经筋贴体宽带与结聚双环、经别虚实双线与体内脏腑光腔、六经皮部体表着色器分区、三维骨度直线/弧线标尺、他经参照穴 `△`、无重叠引线注字、纯 Web Audio 五声音阶磬音与可选穴名语音播报。
+  - 写实、玉质、铜人三种外观，规格里用 `style` 指定，读者也能在「显示设置」里随时换。铜人按金属画：反光取自一间摄影棚，凸处磨亮、凹处积铜绿，经线改用亮色。自适应明暗双主题（朱批明 / 铜镜暗），画布与纸面同色。
+  - 体内路线从身体里透出来画，不必把人偶调淡：近处的线压在前面，沿线标出「属肺」「下络大肠」等站名，所过脏腑一并画出形状与位置（要传 `tcmUrl`；不传就只画线）。
+  - 经筋贴体宽带与结聚双环、经别虚实双线、三维骨度直线/弧线标尺、他经参照穴 `△`、互不重叠的引线注字。六经皮部的分区由经脉路线算出：体表每一处归离它最近的经，不另画边界。
+  - 11 视角预设与局部自动框景（`frameTargets`），WebGL 2 槽活跃池快照回收与无 WebGL 文字降级，纯 Web Audio 五声音阶磬音与可选穴名语音播报。
+
+### 规格里的 `opacity`
+
+写实和铜人是不透光的材料，半透着画会让肌理和线条都发灰，体内路线又有自己的透视窗，所以：
+
+| 外观 | `opacity` 写 0.6 以上，或不写 | `opacity` 写 0.6 以下 |
+|---|---|---|
+| 写实、铜人 | 按实心画 | 照写的透 |
+| 玉质 | 写了照写的；没写按图的类别取 0.46–0.82 | 照写的透 |
+
+读者在「显示设置」里拖动浓淡时，一律照读者拖到的值。
 
 ## 目录结构
 
@@ -29,11 +41,11 @@
 | `source/` | 唯一真相源：`atlas.yml`、`internal-routes.json`、`pinyin.json`、`wake-routes.yml` 与体内循行考据笔记 |
 | `assets/` | CC0 人体模型 `models/body.glb` 与 361 穴语音 `voice/` |
 | `src/` | TypeScript 3D 引擎（`engine/`）、音频（`audio/`）、路线模型（`routes/`）、中医扩展解析（`tcm.ts`）、丹道关窍（`landmarks.ts`）与零框架嵌入式 Viewer（`viewer.ts`、`viewer.css`） |
-| `scripts/` | 离线管线：打包与 Safari 15 兼容检查、骨度标定 `data/calib/`、数据生成 `data/`、模型构建 `model/`、网格探测 `probe/` 与语音合成 `voice/` |
+| `scripts/` | 离线管线：打包与 Safari 15 兼容检查、体表标志与骨度标定 `data/calib/`、数据生成 `data/`、模型构建与顶点细节烘焙 `model/`、网格探测 `probe/` 与语音合成 `voice/` |
 | `dist/` | 随仓提交的预编译分发资产（`meridian-viewer.mjs`、`meridian-viewer.css`、`atlas.json`、`atlas-tcm.json`、`wake-routes.json`、`body.glb`） |
 | `dotnet/` | `.NET 10` 类库 `Tongren`（内嵌 `dist/` 五大核心资产 + `MeridianSpec` 强类型模型与校验器）及单元测试 `Tongren.Tests` |
-| `demo/` | 轻量独立浏览器预览页（含十二正经、丹道任督、经筋皮部与明暗切换） |
-| `tests/js/` | Node 原生单元测试（`node --test`） |
+| `demo/` | 轻量独立浏览器预览页（含十二正经、丹道关窍、皮部、经筋、奇穴骨度与明暗切换） |
+| `tests/js/` | Node 原生单元测试（`node --test`）：穴位与体表标志的分寸关系、经脉路线、体内循行与脏腑、贴体线条与皮部分区、数据格式 |
 
 ## 在 .NET 10 宿主中引用（如灯下 `dengxia`）
 
@@ -82,6 +94,9 @@ npm test
 
 # 启动轻量独立浏览器预览（http://127.0.0.1:5198）
 npm run demo
+
+# 改过 scripts/data/calib/ 或换过模型：重新标定 361 穴与经脉路线，写回 source/
+npm run calib
 
 # 从 source/ 与 assets/models/body.glb 重新生成全部 JSON 数据
 npm run data:all

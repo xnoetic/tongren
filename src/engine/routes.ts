@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { RouteOverlay, RouteOverlayMarker, SceneTheme, Vec3, ViewportInsets } from '../types.ts';
-import { easeInOutCubic, linksBetween, nearestMarker, placeLabel, traceDurationMs } from './math.ts';
+import { INK_OUTPUT } from './ink.ts';
+import { easeInOutCubic, facesCamera, linksBetween, nearestMarker, placeLabel, traceDurationMs } from './math.ts';
 
 const POINT_WORLD_SIZE = 0.024;
 const RING_RADIUS = 0.028;
@@ -58,7 +59,7 @@ export class RouteSystem {
   public readonly group = new THREE.Group();
 
   private readonly reducedMotion: boolean;
-  private theme: SceneTheme;
+  private ink: SceneTheme;
 
   private overlay: RouteOverlay | null = null;
   private focusIndex: number | null = null;
@@ -83,10 +84,10 @@ export class RouteSystem {
   private readonly cavityHaloGeo = new THREE.TorusGeometry(0.052, 0.0042, 8, 36);
   private readonly dotGeometry = new THREE.SphereGeometry(0.015, 16, 12);
   private readonly dotMaterial = new THREE.MeshBasicMaterial({
-    color: new THREE.Color('#fff4d6').multiplyScalar(2.2),
     transparent: true,
     depthTest: false,
     depthWrite: false,
+    toneMapped: false,
   });
 
   private ownedGeometries: THREE.BufferGeometry[] = [];
@@ -95,9 +96,9 @@ export class RouteSystem {
   private readonly scratch = new THREE.Vector3();
   private readonly ringAxis = new THREE.Vector3(0, 0, 1);
 
-  constructor(container: HTMLElement, reducedMotion: boolean, initialTheme: SceneTheme = 'dark') {
+  constructor(container: HTMLElement, reducedMotion: boolean, initialInk: SceneTheme = 'dark') {
     this.reducedMotion = reducedMotion;
-    this.theme = initialTheme;
+    this.ink = initialInk;
     this.group.name = 'RouteSystem';
 
     this.label = document.createElement('div');
@@ -109,12 +110,12 @@ export class RouteSystem {
     this.label.append(this.labelText);
     container.append(this.label);
 
-    this.setTheme(initialTheme);
+    this.setInk(initialInk);
   }
 
-  public setTheme(theme: SceneTheme) {
-    this.theme = theme;
-    const isLight = theme === 'light';
+  public setInk(ink: SceneTheme) {
+    this.ink = ink;
+    const isLight = ink === 'light';
     this.dotMaterial.color.set(isLight ? '#b83227' : '#fff4d6');
     if (!isLight) this.dotMaterial.color.multiplyScalar(2.2);
     if (this.overlay) {
@@ -132,7 +133,7 @@ export class RouteSystem {
     this.hideLabel();
     if (!overlay) return;
 
-    const isLight = this.theme === 'light';
+    const isLight = this.ink === 'light';
     const rawColor = new THREE.Color(overlay.color);
     // 明色底上自动保证路线与关窍有足够深沉的对比度
     const color = isLight ? rawColor.clone().multiplyScalar(0.68) : rawColor;
@@ -282,8 +283,10 @@ export class RouteSystem {
       this.hideLabel();
       return;
     }
-    const marker = nearestMarker(station.markers, [camera.position.x, camera.position.y, camera.position.z]);
-    if (!marker) {
+    const eye: Vec3 = [camera.position.x, camera.position.y, camera.position.z];
+    const marker = nearestMarker(station.markers, eye);
+    // 体表的位置转到背面就不标了，否则睛明会标在后颈上；体内的关窍从哪面看都标
+    if (!marker || (marker.kind !== 'cavity' && !facesCamera(marker, eye))) {
       this.hideLabel();
       return;
     }
@@ -327,7 +330,7 @@ export class RouteSystem {
   private buildMarker(station: number, marker: RouteOverlayMarker, color: THREE.Color, ghostColor: THREE.Color): MarkerVisual {
     const pos = new THREE.Vector3(...marker.position);
     const normal = new THREE.Vector3(...marker.normal).normalize();
-    const isLight = this.theme === 'light';
+    const isLight = this.ink === 'light';
 
     if (marker.kind === 'cavity') {
       // 体内深层关窍（三丹田、黄庭、命门等）：内部光球 + 水平光环，始终透视可见
@@ -408,15 +411,21 @@ export class RouteSystem {
     return { station, kind: 'point', marker, main, ghost, mainUniforms: mainMat.uniforms, ghostUniforms: ghostMat.uniforms };
   }
 
+  /** 着色器画的线与点直接压在肤色上，比图例沉一档 */
+  private deepen(color: THREE.Color): THREE.Color {
+    return this.ink === 'light' ? color.clone().multiplyScalar(0.45) : color;
+  }
+
   private buildPointMat(color: THREE.Color, ghost: boolean): THREE.ShaderMaterial {
-    const isLight = this.theme === 'light';
+    const isLight = this.ink === 'light';
     return new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       depthTest: true,
       depthFunc: ghost ? THREE.GreaterDepth : THREE.LessEqualDepth,
+      toneMapped: false,
       uniforms: {
-        uColor: { value: color },
+        uColor: { value: this.deepen(color) },
         uBrightness: { value: ghost ? 0.22 : 1.0 },
         uScale: { value: 1 },
         uWorldSize: { value: POINT_WORLD_SIZE },
@@ -446,6 +455,7 @@ export class RouteSystem {
           float d = length(vUv - vec2(0.5));
           if (d > 0.5) discard;
           gl_FragColor = vec4(uColor * uBrightness, smoothstep(0.5, 0.0, d) * uBrightness);
+          ${INK_OUTPUT}
         }
       `
         : `
@@ -466,6 +476,7 @@ export class RouteSystem {
             float intensity = (core * 1.5 + halo) * uBrightness;
             gl_FragColor = vec4(min(vec3(2.2), uColor * intensity * 1.55), min(1.0, (core + halo) * uBrightness * 1.2));
           }
+          ${INK_OUTPUT}
         }
       `,
     });
@@ -479,7 +490,7 @@ export class RouteSystem {
     ghostColor: THREE.Color,
     style: 'dashed' | 'flow',
   ): LinkVisual {
-    const isLight = this.theme === 'light';
+    const isLight = this.ink === 'light';
     const curvePts = points.map((p) => new THREE.Vector3(...p));
     const curve = new THREE.CatmullRomCurve3(curvePts);
     const length = curve.getLength();
@@ -491,8 +502,9 @@ export class RouteSystem {
       depthWrite: false,
       depthTest: true,
       depthFunc: THREE.LessEqualDepth,
+      toneMapped: false,
       uniforms: {
-        uColor: { value: color },
+        uColor: { value: this.deepen(color) },
         uLength: { value: length },
         uTime: { value: 0 },
         uIsLight: { value: isLight ? 1.0 : 0.0 },
@@ -515,6 +527,7 @@ export class RouteSystem {
           if (s > ${DASH_SIZE.toFixed(4)}) discard;
           vec3 col = uIsLight > 0.5 ? uColor : min(vec3(2.2), uColor * 1.45);
           gl_FragColor = vec4(col, 0.92);
+          ${INK_OUTPUT}
         }
       `
         : `
@@ -530,6 +543,7 @@ export class RouteSystem {
           } else {
             gl_FragColor = vec4(min(vec3(2.2), uColor * (0.95 + pulse * 1.45)), 0.94);
           }
+          ${INK_OUTPUT}
         }
       `,
     });
@@ -540,8 +554,9 @@ export class RouteSystem {
       depthWrite: false,
       depthTest: true,
       depthFunc: THREE.GreaterDepth,
+      toneMapped: false,
       uniforms: {
-        uShadowColor: { value: ghostColor },
+        uShadowColor: { value: this.deepen(ghostColor) },
         uLength: { value: length },
         uAlpha: { value: isLight ? 0.28 : 0.26 },
         uScale: { value: isLight ? 0.85 : 0.24 },
@@ -564,6 +579,7 @@ export class RouteSystem {
           float s = mod(vUv.x * uLength, ${(DASH_SIZE + GAP_SIZE).toFixed(4)});
           if (s > ${DASH_SIZE.toFixed(4)}) discard;
           gl_FragColor = vec4(uShadowColor * uScale, uAlpha);
+          ${INK_OUTPUT}
         }
       `
         : `
@@ -573,6 +589,7 @@ export class RouteSystem {
         varying vec2 vUv;
         void main() {
           gl_FragColor = vec4(uShadowColor * uScale, uAlpha);
+          ${INK_OUTPUT}
         }
       `,
     });

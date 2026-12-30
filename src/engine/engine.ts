@@ -17,6 +17,7 @@ import { GroundSystem } from './background.ts';
 import { BodySystem } from './body.ts';
 import { CutaneousSystem } from './cutaneous.ts';
 import { MeridiansSystem } from './meridians.ts';
+import { InternalRoutesSystem } from './internal.ts';
 import { PointsSystem, pointMeridians } from './points.ts';
 import { LabelsSystem } from './labels.ts';
 import { CameraSystem } from './camera.ts';
@@ -24,7 +25,10 @@ import { PickingSystem } from './picking.ts';
 import { PostProcessingSystem } from './post.ts';
 import { GuidesSystem, buildTraceRequest } from './guides.ts';
 import { RouteSystem } from './routes.ts';
-import { OverlaysSystem, type OverlayRenderInput } from './overlays.ts';
+import { OrgansSystem } from './organs.ts';
+import { OverlaysSystem, type OverlayRenderInput, type ProjectedCalloutItem } from './overlays.ts';
+import { XrayLayer } from './xray.ts';
+import { inkFor } from './ink.ts';
 import { sideIndex } from '../query.ts';
 
 export interface MeridianEngineOptions {
@@ -88,9 +92,6 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
   let activeTier: QualityTier = isCoarse || lowCores ? 'medium' : 'high';
 
   const scene = new THREE.Scene();
-  const hemiLight = new THREE.HemisphereLight(0xfff4ea, 0x0b1a33, options.theme === 'light' ? 0.72 : 0.35);
-  scene.add(hemiLight);
-
   scene.background = new THREE.Color(options.surface);
   const groundSystem = new GroundSystem(options.theme);
   scene.add(groundSystem.group);
@@ -98,16 +99,25 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
   const bodySystem = new BodySystem(modelUrl, options.opacity, reducedMotion, options.style, options.theme);
   scene.add(bodySystem.group);
 
-  const cutaneousSystem = new CutaneousSystem(modelUrl, options.theme);
+  const initialInk = inkFor(options.theme, options.style);
+  const cutaneousSystem = new CutaneousSystem(modelUrl, data, reducedMotion, initialInk);
   scene.add(cutaneousSystem.group);
 
-  const meridiansSystem = new MeridiansSystem(data, reducedMotion, options.theme);
+  const meridiansSystem = new MeridiansSystem(data, reducedMotion, initialInk);
   scene.add(meridiansSystem.group);
 
-  const pointsSystem = new PointsSystem(data, reducedMotion, options.theme);
+  const xray = new XrayLayer(reducedMotion);
+  const internalSystem = new InternalRoutesSystem(data, xray, initialInk);
+  scene.add(internalSystem.group);
+
+  const organsSystem = new OrgansSystem(xray, reducedMotion, initialInk);
+  if (options.tcmData) organsSystem.setTcmData(options.tcmData);
+  scene.add(organsSystem.group);
+
+  const pointsSystem = new PointsSystem(data, reducedMotion, initialInk);
   scene.add(pointsSystem.group);
 
-  const overlaysSystem = new OverlaysSystem(data, reducedMotion, options.theme);
+  const overlaysSystem = new OverlaysSystem(data, xray, reducedMotion, options.theme, initialInk);
   if (options.tcmData) overlaysSystem.setTcmData(options.tcmData);
   scene.add(overlaysSystem.group);
 
@@ -116,10 +126,10 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
     else options.onPointPick(ref, currentSide);
   });
 
-  const guidesSystem = new GuidesSystem(reducedMotion, options.theme);
+  const guidesSystem = new GuidesSystem(reducedMotion, initialInk);
   scene.add(guidesSystem.group);
 
-  const routeSystem = new RouteSystem(container, reducedMotion, options.theme);
+  const routeSystem = new RouteSystem(container, reducedMotion, initialInk);
   scene.add(routeSystem.group);
 
   let width = container.clientWidth || 640;
@@ -137,10 +147,21 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
   );
   const postSystem = new PostProcessingSystem(container, scene, cameraSystem.camera, activeTier, options.theme, width, height);
   postSystem.resize(width, height);
-  pointsSystem.setViewportSize(width, height);
-  overlaysSystem.setViewportSize(width, height);
-  guidesSystem.setViewportHeight(height);
+  const sizeSystems = () => {
+    meridiansSystem.setViewportSize(width, height);
+    xray.setViewportSize(width, height);
+    pointsSystem.setViewportSize(width, height);
+    overlaysSystem.setViewportSize(width, height);
+    guidesSystem.setViewportHeight(height);
+  };
+  sizeSystems();
   bodySystem.initEnvironment(postSystem.renderer);
+  const drawingBuffer = new THREE.Vector2();
+  postSystem.beforeRender = () => {
+    postSystem.renderer.getDrawingBufferSize(drawingBuffer);
+    xray.render(postSystem.renderer, cameraSystem.camera, drawingBuffer);
+    bodySystem.setWindow(xray.target.texture, drawingBuffer, xray.openness);
+  };
 
   let visibleMeridians = [...options.visibleMeridians];
   let currentMeridian = options.currentMeridian;
@@ -151,6 +172,36 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
   let routeStationIndex: number | null = null;
   let paused = false;
   let disposed = false;
+  let theme = options.theme;
+  let style = options.style;
+
+  /** 换页面明暗或人偶外观后，压在人偶身上的线与点都要重新取色 */
+  const applyInk = () => {
+    const ink = inkFor(theme, style);
+    cutaneousSystem.setInk(ink);
+    meridiansSystem.setInk(ink);
+    xray.setInk(ink, bodySystem.windowColor);
+    internalSystem.setInk(ink);
+    organsSystem.setInk(ink);
+    pointsSystem.setInk(ink);
+    overlaysSystem.setInk(ink, theme);
+    guidesSystem.setInk(ink);
+    routeSystem.setInk(ink);
+  };
+  xray.setInk(initialInk, bodySystem.windowColor);
+
+  /** 露出本经所属所络的脏腑，以及图例这一步点名的脏腑 */
+  const syncOrgans = () => {
+    const wanted = internalSystem.organs;
+    for (const key of overlaysSystem.organKeys) wanted.set(key, 1);
+    organsSystem.show(wanted);
+  };
+
+  /** 本经的体内循行变了，脏腑与图例里重复的线、名称跟着增减 */
+  const syncInternal = () => {
+    overlaysSystem.setDrawn({ trail: internalSystem.trail, names: internalSystem.stationNames });
+    syncOrgans();
+  };
 
   const meridianById = new Map(data.meridians.map((m) => [m.id, m] as const));
   const applyGuides = () => {
@@ -161,7 +212,9 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
   };
 
   meridiansSystem.setVisibleMeridians(visibleMeridians, currentMeridian);
-  meridiansSystem.setInternalVisible(options.showInternal);
+  internalSystem.setVisibleMeridians(visibleMeridians, currentMeridian);
+  internalSystem.setEnabled(options.showInternal);
+  syncInternal();
   pointsSystem.setVisibleMeridians(visibleMeridians, currentMeridian);
   pointsSystem.setHighlightPoints([...highlightPoints]);
   pointsSystem.setSelectedPoint(selectedPoint, currentSide);
@@ -169,7 +222,8 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
   applyGuides();
 
   const modelCenter = new THREE.Vector3(...data.model.center);
-  const ready = bodySystem.modelReady.then(() => {
+  const ready = bodySystem.modelReady.then((surface) => {
+    overlaysSystem.setSurface(surface);
     cameraSystem.setViewPreset(options.initialView, modelCenter, false);
     postSystem.render();
   });
@@ -178,6 +232,19 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
   let frameCount = 0;
   let lastFpsCheck = performance.now();
   const tempV = new THREE.Vector3();
+
+  /** 人形在画面上占的左右范围，只看标注落在的那几个高度。标注放得下时排到外面，不盖住人偶 */
+  const silhouetteOf = (items: readonly ProjectedCalloutItem[]) => {
+    const { camera } = cameraSystem;
+    const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+    const heights = items.map((it) => it.position.y);
+    const middle = (Math.min(...heights) + Math.max(...heights)) / 2;
+    const half = Math.max(...heights.map((y) => bodySystem.halfWidthAt(y, right)));
+    const axis = (tempV.set(0, middle, 0).project(camera).x * 0.5 + 0.5) * width;
+    const depth = -tempV.set(0, middle, 0).applyMatrix4(camera.matrixWorldInverse).z;
+    const reach = (half * height * camera.projectionMatrix.elements[5]!) / (2 * Math.max(0.1, depth));
+    return { axis, left: axis - reach, right: axis + reach };
+  };
 
   const renderFrame = (now: number) => {
     if (disposed) return;
@@ -200,11 +267,14 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
     const timeSec = now / 1000;
     cameraSystem.update();
     bodySystem.update(timeSec);
+    cutaneousSystem.update(timeSec);
     guidesSystem.setCameraPosition(cameraSystem.camera.position);
     guidesSystem.update(timeSec);
     meridiansSystem.update(timeSec);
     pointsSystem.update(timeSec);
     overlaysSystem.update(timeSec);
+    organsSystem.update(timeSec);
+    xray.update(timeSec);
     routeSystem.update(timeSec);
 
     const screenMap = pickingSystem.updateCandidates(
@@ -236,7 +306,13 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
 
     labelsSystem.setOverview(cameraSystem.inOverview);
     labelsSystem.updatePositions(width, height, screenMap, branchPositions);
-    labelsSystem.updateCallouts(overlaysSystem.projectCallouts(cameraSystem.camera, width, height), width, height);
+    const callouts = [
+      ...overlaysSystem.projectCallouts(cameraSystem.camera, width, height),
+      ...internalSystem.projectStations(cameraSystem.camera, width, height),
+    ];
+    // 标尺的寸数写在尺旁，不排到人形外面
+    const placed = callouts.filter((it) => it.kind !== 'bracket');
+    labelsSystem.updateCallouts(callouts, placed.length ? silhouetteOf(placed) : null, width, height);
 
     const project = (v: THREE.Vector3) => {
       tempV.copy(v).project(cameraSystem.camera);
@@ -260,6 +336,14 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
     rafId = requestAnimationFrame(renderFrame);
   };
 
+  /** 停着的画面不走逐帧更新，改了内容要把渐变与排队的活一次做完再补画 */
+  const renderPaused = () => {
+    if (!paused) return;
+    organsSystem.finish();
+    cutaneousSystem.finish();
+    postSystem.render();
+  };
+
   const ensureRunning = () => {
     if (!disposed && !paused && !document.hidden && !rafId) {
       lastFpsCheck = performance.now();
@@ -273,6 +357,14 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
   };
   document.addEventListener('visibilitychange', onVisChange);
 
+  // 手机切走再回来，画布常被系统收回又还来
+  const canvas = postSystem.renderer.domElement;
+  const onContextRestored = () => {
+    bodySystem.relight();
+    renderPaused();
+  };
+  canvas.addEventListener('webglcontextrestored', onContextRestored);
+
   const doResize = () => {
     const cw = container.clientWidth;
     const ch = container.clientHeight;
@@ -281,10 +373,8 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
       height = ch;
       cameraSystem.resize(width, height);
       postSystem.resize(width, height);
-      pointsSystem.setViewportSize(width, height);
-      overlaysSystem.setViewportSize(width, height);
-      guidesSystem.setViewportHeight(height);
-      if (paused) postSystem.render();
+      sizeSystems();
+      renderPaused();
     }
   };
 
@@ -295,36 +385,34 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
   return {
     ready,
 
-    setTheme(theme, surface) {
+    setTheme(nextTheme, surface) {
+      theme = nextTheme;
       (scene.background as THREE.Color).set(surface);
-      hemiLight.intensity = theme === 'light' ? 0.72 : 0.35;
       groundSystem.setTheme(theme);
       bodySystem.setTheme(theme);
-      cutaneousSystem.setTheme(theme);
-      meridiansSystem.setTheme(theme);
-      pointsSystem.setTheme(theme);
-      overlaysSystem.setTheme(theme);
-      guidesSystem.setTheme(theme);
       labelsSystem.setTheme(theme);
-      routeSystem.setTheme(theme);
       postSystem.setTheme(theme);
-      if (paused) postSystem.render();
+      applyInk();
+      renderPaused();
     },
 
     setTcmData(tcm) {
       overlaysSystem.setTcmData(tcm);
-      if (paused) postSystem.render();
+      organsSystem.setTcmData(tcm);
+      syncOrgans();
+      renderPaused();
     },
 
     setTcmOverlay(input) {
       if (input) overlaysSystem.apply(input);
       else overlaysSystem.clear();
-      if (paused) postSystem.render();
+      syncOrgans();
+      renderPaused();
     },
 
     setCutaneousZones(zones, enabled) {
       cutaneousSystem.setZones(zones, enabled);
-      if (paused) postSystem.render();
+      renderPaused();
     },
 
     frameTargets(targets, view = 'front', pad = 1.48, fly = true) {
@@ -335,20 +423,24 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
       return overlaysSystem.getFramePoints().map((p) => [p.x, p.y, p.z] as Vec3);
     },
 
-    setBodyStyle(style) {
+    setBodyStyle(nextStyle) {
+      style = nextStyle;
       bodySystem.setStyle(style);
-      if (paused) postSystem.render();
+      applyInk();
+      renderPaused();
     },
 
     setBodyOpacity(opacity) {
       bodySystem.setOpacity(opacity);
-      if (paused) postSystem.render();
+      renderPaused();
     },
 
     setVisibleMeridians(ids, currentId) {
       visibleMeridians = [...ids];
       currentMeridian = currentId;
       meridiansSystem.setVisibleMeridians(ids, currentId);
+      internalSystem.setVisibleMeridians(ids, currentId);
+      syncInternal();
       pointsSystem.setVisibleMeridians(ids, currentId);
       labelsSystem.setSelectedPoint(selectedPoint, currentSide, currentMeridian);
       applyGuides();
@@ -360,7 +452,8 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
     },
 
     setInternalVisible(visible) {
-      meridiansSystem.setInternalVisible(visible);
+      internalSystem.setEnabled(visible);
+      syncInternal();
     },
 
     setGuidesVisible(visible) {
@@ -464,13 +557,17 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
       disposed = true;
       if (rafId) cancelAnimationFrame(rafId);
       document.removeEventListener('visibilitychange', onVisChange);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored);
       resizeObserver.disconnect();
       groundSystem.dispose();
       bodySystem.dispose();
       cutaneousSystem.dispose();
       meridiansSystem.dispose();
+      internalSystem.dispose();
       pointsSystem.dispose();
       overlaysSystem.dispose();
+      organsSystem.dispose();
+      xray.dispose();
       labelsSystem.dispose();
       routeSystem.dispose();
       pickingSystem.dispose();

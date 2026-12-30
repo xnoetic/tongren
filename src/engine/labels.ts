@@ -11,7 +11,22 @@ export interface ScreenPointInfo {
   isOccluded: boolean;
 }
 
+/** 人形在画面上的中轴与左右边界 */
+export interface Silhouette {
+  axis: number;
+  left: number;
+  right: number;
+}
+
+interface Placed {
+  item: ProjectedCalloutItem;
+  y: number;
+  side: 'left' | 'right';
+}
+
 interface CalloutDomEntry {
+  /** 引线底下衬的一道纸色，压在肤色或铜面上也看得清 */
+  casing: SVGLineElement;
   line: SVGLineElement;
   dot: SVGCircleElement;
   label: HTMLButtonElement;
@@ -36,6 +51,8 @@ export class LabelsSystem {
   private calloutLayer: HTMLDivElement;
   private calloutPool: CalloutDomEntry[] = [];
   private onCalloutPick?: (pointRef: string) => void;
+  /** 标注上一帧排在哪边：转动人偶时尽量留在原处，不来回跳 */
+  private calloutSides = new Map<string, 'left' | 'right'>();
 
   private branchLabels: HTMLDivElement[] = [];
   private hoverBadge: HTMLDivElement;
@@ -150,8 +167,33 @@ export class LabelsSystem {
     this.hoverBadge.style.display = 'block';
   }
 
-  /** 无重叠左右分列多标注引线排布（复原古籍插图引线注字，遵循 DESIGN.md 无框素排原则） */
-  public updateCallouts(items: readonly ProjectedCalloutItem[], viewportW: number, viewportH: number) {
+  /**
+   * 落点多在中线附近时，按左右半边分会全挤到一列。
+   * 先放离中轴远的，各自留在本侧；其余的哪边空就去哪边，两边一样时放右边。
+   * 对上一帧的偏向只够防止来回跳，不足以把转身途中落错的一侧留到最后。
+   */
+  private assignSides(items: readonly ProjectedCalloutItem[], axis: number, minGap: number) {
+    const taken = { left: [] as number[], right: [] as number[] };
+    const next = new Map<string, 'left' | 'right'>();
+    const offset = (it: ProjectedCalloutItem) => it.screenX - axis;
+    for (const it of [...items].sort((a, b) => Math.abs(offset(b)) - Math.abs(offset(a)))) {
+      const cost = (side: 'left' | 'right') => {
+        const across = Math.max(0, side === 'left' ? offset(it) : -offset(it));
+        const crowd = taken[side].reduce((sum, y) => sum + Math.max(0, minGap - Math.abs(it.screenY - y)), 0);
+        return across * 0.7 + crowd + (side === 'left' ? 1.1 : 0) - (this.calloutSides.get(it.id) === side ? 1 : 0);
+      };
+      const side = cost('left') < cost('right') ? 'left' : 'right';
+      taken[side].push(it.screenY);
+      next.set(it.id, side);
+    }
+    this.calloutSides = next;
+  }
+
+  /**
+   * 引线标注：左右各成一列，上下不重叠（复原古籍插图引线注字，遵循 DESIGN.md 无框素排原则）。
+   * silhouette 给出时优先排到人形外面，画面推近到放不下时退回落点旁边的短引线。
+   */
+  public updateCallouts(items: readonly ProjectedCalloutItem[], silhouette: Silhouette | null, viewportW: number, viewportH: number) {
     const safeLeft = this.insets.left + 12;
     const safeRight = Math.max(safeLeft + 120, viewportW - this.insets.right - 12);
     const safeTop = this.insets.top + 46;
@@ -161,8 +203,8 @@ export class LabelsSystem {
     const maxLabels = compact ? 9 : 16;
 
     // 过滤屏外与背面遮挡标注，按重要度截取上限防止挤成标签墙
-    const priority = (k: ProjectedCalloutItem['kind']) =>
-      k === 'knot' ? 0 : k === 'bracket' ? 1 : k === 'organ' ? 2 : k === 'primary' ? 3 : k === 'region' ? 4 : 5;
+    const priority = ({ kind: k, rank }: ProjectedCalloutItem) =>
+      k === 'knot' ? 0 : k === 'bracket' ? 1 : k === 'organ' ? 2 : k === 'primary' ? 3 : k === 'region' ? 4 : k === 'station' ? (rank === 'pass' ? 6 : 5) : 7;
 
     const visible = items
       .filter((it) => {
@@ -171,21 +213,23 @@ export class LabelsSystem {
         if (it.screenY < safeTop - 24 || it.screenY > safeBottom + 24) return false;
         return true;
       })
-      .sort((a, b) => priority(a.kind) - priority(b.kind) || a.screenY - b.screenY)
+      .sort((a, b) => priority(a) - priority(b) || a.screenY - b.screenY)
       .slice(0, maxLabels);
 
     const NS = 'http://www.w3.org/2000/svg';
     while (this.calloutPool.length < visible.length) {
+      const casing = document.createElementNS(NS, 'line');
+      casing.setAttribute('stroke-width', '3');
       const line = document.createElementNS(NS, 'line');
       line.setAttribute('stroke-width', '1');
       const dot = document.createElementNS(NS, 'circle');
       dot.setAttribute('r', '2.4');
-      this.calloutGroup.append(line, dot);
+      this.calloutGroup.append(casing, line, dot);
 
       const label = document.createElement('button');
       label.type = 'button';
       label.className = 'dx-atlas-callout';
-      const entry: CalloutDomEntry = { line, dot, label };
+      const entry: CalloutDomEntry = { casing, line, dot, label };
       label.addEventListener('click', (e) => {
         e.stopPropagation();
         if (entry.pointRef && this.onCalloutPick) this.onCalloutPick(entry.pointRef);
@@ -194,17 +238,23 @@ export class LabelsSystem {
       this.calloutPool.push(entry);
     }
 
-    const leftCol: Array<{ item: ProjectedCalloutItem; y: number; side: 'left' | 'right' }> = [];
-    const rightCol: Array<{ item: ProjectedCalloutItem; y: number; side: 'left' | 'right' }> = [];
+    const minGap = compact ? 20 : 23;
+    this.assignSides(visible.filter((it) => it.kind !== 'bracket'), silhouette?.axis ?? midX, minGap);
+    const leftCol: Placed[] = [];
+    const rightCol: Placed[] = [];
+    const above: Placed[] = [];
     for (const item of visible) {
-      const side: 'left' | 'right' = item.screenX < midX ? 'left' : 'right';
+      if (item.level) {
+        above.push({ item, y: item.screenY - 13, side: 'left' });
+        continue;
+      }
+      const side = this.calloutSides.get(item.id) ?? (item.screenX < midX ? 'left' : 'right');
       const entry = { item, y: Math.max(safeTop, Math.min(safeBottom, item.screenY)), side };
       if (side === 'left') leftCol.push(entry);
       else rightCol.push(entry);
     }
 
-    const minGap = compact ? 20 : 23;
-    const relax = (col: Array<{ item: ProjectedCalloutItem; y: number }>) => {
+    const relax = (col: Placed[]) => {
       col.sort((a, b) => a.y - b.y);
       for (let pass = 0; pass < 4; pass++) {
         for (let i = 1; i < col.length; i++) {
@@ -226,14 +276,17 @@ export class LabelsSystem {
 
     const accentStroke = this.theme === 'light' ? '#b83227' : '#e8c66a';
     const inkStroke = this.theme === 'light' ? '#5c6662' : '#96ada8';
-    const mutedStroke = this.theme === 'light' ? '#85908b' : '#6c827e';
-    const placed = [...leftCol, ...rightCol];
+    const mutedStroke = this.theme === 'light' ? '#6f7a75' : '#8ea39f';
+    const paper = this.theme === 'light' ? '#fdfcf9' : '#0c1416';
+    const placed = [...leftCol, ...rightCol, ...above];
 
+    // 先写字量宽，再定位置：同一列要一起决定放不放得到人形外面
+    const columnWidth = { left: 0, right: 0 };
     placed.forEach((p, i) => {
       const dom = this.calloutPool[i]!;
       const it = p.item;
       dom.pointRef = it.pointRef;
-      const nextClass = `dx-atlas-callout is-${it.kind}${it.pointRef ? ' is-clickable' : ''}`;
+      const nextClass = `dx-atlas-callout is-${it.kind}${it.rank ? ` is-${it.rank}` : ''}${it.pointRef ? ' is-clickable' : ''}`;
       if (dom.lastText !== it.text || dom.lastClass !== nextClass) {
         dom.label.textContent = it.text;
         dom.label.className = nextClass;
@@ -241,42 +294,66 @@ export class LabelsSystem {
         dom.lastClass = nextClass;
         dom.cachedWidth = dom.label.offsetWidth || Math.min(120, it.text.length * 13 + 8);
       }
+      if (it.kind !== 'bracket') columnWidth[p.side] = Math.max(columnWidth[p.side], dom.cachedWidth ?? 0);
+    });
+    const margin = compact ? 8 : 18;
+    const roomFor = {
+      left: silhouette !== null && silhouette.left - margin - columnWidth.left >= safeLeft,
+      right: silhouette !== null && silhouette.right + margin + columnWidth.right <= safeRight,
+    };
+
+    placed.forEach((p, i) => {
+      const dom = this.calloutPool[i]!;
+      const it = p.item;
       dom.label.style.opacity = '1';
       dom.label.style.pointerEvents = it.pointRef ? 'auto' : 'none';
 
       const w = dom.cachedWidth || Math.min(120, it.text.length * 13 + 8);
       const lead = compact ? 22 : 34;
+      const outside = silhouette && it.kind !== 'bracket' && roomFor[p.side];
       let lx: number;
       let anchorEndX: number;
-      if (p.side === 'left') {
-        lx = Math.max(safeLeft, Math.min(it.screenX - lead - w, midX - w - 12));
+      if (it.level) {
+        lx = Math.max(safeLeft, Math.min(safeRight - w, it.screenX - w / 2));
+        anchorEndX = it.screenX;
+      } else if (p.side === 'left') {
+        lx = outside ? silhouette.left - margin - w : Math.max(safeLeft, Math.min(it.screenX - lead - w, midX - w - 12));
         anchorEndX = lx + w + 4;
       } else {
-        lx = Math.min(safeRight - w, Math.max(it.screenX + lead, midX + 12));
+        lx = outside ? silhouette.right + margin : Math.min(safeRight - w, Math.max(it.screenX + lead, midX + 12));
         anchorEndX = lx - 4;
       }
       const ly = Math.max(safeTop, Math.min(safeBottom - 16, p.y));
       dom.label.style.transform = `translate3d(${lx}px, ${ly - 10}px, 0)`;
 
       const stroke = it.kind === 'knot' || it.kind === 'bracket' ? accentStroke : it.kind === 'reference' ? mutedStroke : inkStroke;
-      dom.line.setAttribute('x1', String(it.screenX));
-      dom.line.setAttribute('y1', String(it.screenY));
-      dom.line.setAttribute('x2', String(anchorEndX));
-      dom.line.setAttribute('y2', String(ly));
+      const reach = Math.hypot(anchorEndX - it.screenX, ly - it.screenY) || 1;
+      const inset = it.marked ? Math.min(9 / reach, 0.8) : 0;
+      const x1 = String(it.screenX + (anchorEndX - it.screenX) * inset);
+      const y1 = String(it.screenY + (ly - it.screenY) * inset);
+      for (const line of [dom.casing, dom.line]) {
+        line.setAttribute('x1', x1);
+        line.setAttribute('y1', y1);
+        line.setAttribute('x2', String(anchorEndX));
+        line.setAttribute('y2', String(ly));
+      }
+      dom.casing.setAttribute('stroke', paper);
+      dom.casing.setAttribute('stroke-opacity', it.level || it.kind === 'reference' ? '0' : '0.4');
       dom.line.setAttribute('stroke', stroke);
-      dom.line.setAttribute('stroke-opacity', it.kind === 'bracket' ? '0.45' : '0.62');
+      dom.line.setAttribute('stroke-opacity', it.level ? '0' : it.kind === 'bracket' ? '0.6' : '0.8');
       dom.line.setAttribute('stroke-dasharray', it.kind === 'reference' ? '2 2' : '');
 
       dom.dot.setAttribute('cx', String(it.screenX));
       dom.dot.setAttribute('cy', String(it.screenY));
       dom.dot.setAttribute('fill', stroke);
-      dom.dot.setAttribute('fill-opacity', it.kind === 'bracket' ? '0' : '0.85');
+      dom.dot.setAttribute('fill-opacity', it.kind === 'bracket' || it.marked ? '0' : '0.85');
     });
 
     for (let i = placed.length; i < this.calloutPool.length; i++) {
       const dom = this.calloutPool[i]!;
       dom.label.style.opacity = '0';
       dom.label.style.pointerEvents = 'none';
+      dom.casing.setAttribute('stroke-opacity', '0');
       dom.line.setAttribute('stroke-opacity', '0');
       dom.dot.setAttribute('fill-opacity', '0');
     }

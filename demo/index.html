@@ -87,7 +87,7 @@
             "view": "front",
             "showInternal": true,
             "showGuides": true,
-            "opacity": 0.72,
+            "routeStyle": "none",
             "disclaimer": "学习示意，不作取穴、诊疗或修炼依据。",
             "steps": [
               {
@@ -137,11 +137,10 @@
         <div class="artifact-mount"></div>
         <script type="application/json" class="artifact-spec">
           {
-            "mode": "cutaneous",
             "style": "bronze",
             "meridians": [],
             "view": "front",
-            "opacity": 0.82,
+            "showInternal": false,
             "showLabels": true,
             "disclaimer": "学习示意，不作取穴、诊疗或修炼依据。",
             "steps": [
@@ -153,6 +152,27 @@
                 "view": "front",
                 "detail": "十二皮部依六经分属体表，可旋转人偶通观正面、侧面与背面分区。",
                 "quote": "欲知皮部，以經脈為紀者，諸經皆然。"
+              },
+              {
+                "id": "jingjin",
+                "label": "足太阳经筋",
+                "tag": "经筋宽带与结聚",
+                "side": "left",
+                "view": "back",
+                "paths": [
+                  { "nodes": ["BL67", "BL64", "BL62", "BL60", "BL57", "BL40"], "kind": "sinew", "width": 1.35 },
+                  { "nodes": ["BL40", "BL37", "BL36"], "kind": "sinew", "width": 1.35 },
+                  { "nodes": ["BL36", "BL30", "BL23", "BL17", "BL11", "BL10"], "kind": "fan", "width": 1.5 },
+                  { "nodes": ["BL10", "BL9", "BL7", "GV20", "BL3", "BL2"], "kind": "sinew", "width": 1.35 }
+                ],
+                "callouts": [
+                  { "at": "BL60", "text": "踝", "kind": "knot" },
+                  { "at": "BL40", "text": "腘", "kind": "knot" },
+                  { "at": "BL36", "text": "臀", "kind": "knot" },
+                  { "at": "BL10", "text": "项", "kind": "knot" }
+                ],
+                "detail": "起于足小趾，结于踝、腘与臀，挟脊上项，越头顶至眉。宽带示意筋束的走向，双环示意结聚之处。",
+                "quote": ""
               },
               {
                 "id": "sishencong",

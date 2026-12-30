@@ -87,6 +87,8 @@ export interface BranchSegment {
 
 export interface InternalBranch {
   label: string;
+  /** 与 points 一一对应的站名；空串是只为走向补的途经点 */
+  stations: string[];
   points: Vec3[];
 }
 

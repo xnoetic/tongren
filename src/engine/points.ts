@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { AtlasData, AtlasPoint, SceneTheme, Side } from '../types.ts';
 import { getMeridianPointIds } from '../query.ts';
 import { meridianColor } from '../palette.ts';
+import { INK_OUTPUT, inkColor } from './ink.ts';
 
 export interface PointItem {
   id: string;
@@ -12,16 +13,20 @@ export interface PointItem {
   color: THREE.Color;
 }
 
+/** 步骤点名的穴位画多大（世界单位），寻常的穴是 0.022 */
+const NAMED_SIZE = 0.032;
+
 /** 同时亮着三条以上经脉时，只画（也只能点）当前这一条的穴位，其余留线，免得满身是点。 */
 export function pointMeridians(visibleIds: readonly string[], currentId: string): readonly string[] {
   return visibleIds.length <= 2 ? visibleIds : visibleIds.filter((id) => id === currentId);
 }
 
 /**
- * 361 穴位精灵系统（明暗双主题 + 重点穴群同时高亮）：
- * - 常规可见经脉穴位按经脉色渲染，当前经脉 100%，其他经脉 48%
+ * 361 穴位精灵系统（重点穴群可同时高亮）：
+ * - 每穴一颗珠点：经脉色的实心核加一圈反色细边，压在肤色、玉色或铜面高光上都认得出位置
+ * - 当前经脉 100%，其他经脉 48%
  * - 当前古籍步骤提及的「重点穴群」以放大高亮态呈现（即使其本经未单独展开也可高亮显示！）
- * - 当前聚焦穴带朱红（明主题）/ 鎏金（暗主题）呼吸核心 + 双涟漪环
+ * - 当前聚焦穴带朱红（浅底）/ 鎏金（深底）呼吸核心 + 双涟漪环
  */
 export class PointsSystem {
   public readonly group = new THREE.Group();
@@ -29,7 +34,6 @@ export class PointsSystem {
 
   private data: AtlasData;
   private reducedMotion: boolean;
-  private theme: SceneTheme;
 
   private instancedMesh: THREE.InstancedMesh;
   private shadowMesh: THREE.InstancedMesh;
@@ -47,14 +51,13 @@ export class PointsSystem {
   private visibleMeridianSet = new Set<string>();
   private highlightPointSet = new Set<string>();
 
-  constructor(data: AtlasData, reducedMotion = false, initialTheme: SceneTheme = 'dark') {
+  constructor(data: AtlasData, reducedMotion = false, initialInk: SceneTheme = 'dark') {
     this.data = data;
     this.reducedMotion = reducedMotion;
-    this.theme = initialTheme;
     this.group.name = 'PointsSystem';
 
     for (const m of this.data.meridians) {
-      const color = new THREE.Color(meridianColor(m.id, initialTheme, m.color));
+      const color = inkColor(meridianColor(m.id, initialInk, m.color), initialInk);
       for (const pid of getMeridianPointIds(m)) {
         const pt = this.data.points[pid];
         if (!pt) continue;
@@ -83,11 +86,13 @@ export class PointsSystem {
     planeGeo.setAttribute('aParams', new THREE.InstancedBufferAttribute(params, 2));
 
     const vertexShader = `
+      #define NAMED_SIZE ${(NAMED_SIZE - 0.001).toFixed(3)}
       attribute vec3 aColor;
       attribute vec2 aParams;
       varying vec2 vUv;
       varying vec3 vColor;
       varying float vBrightness;
+      varying float vPx;
       uniform vec2 uViewportSize;
       void main() {
         vUv = uv;
@@ -99,7 +104,10 @@ export class PointsSystem {
         }
         vec4 mv = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
         float pxPerUnit = (uViewportSize.y * projectionMatrix[1][1]) / (2.0 * max(0.1, -mv.z));
-        float clampedPx = clamp(aParams.y * pxPerUnit, 5.0, 18.0);
+        // 这一步点名的穴，看全身时也要从经脉线上认得出来，所以下限放大一倍
+        float named = step(NAMED_SIZE, aParams.y);
+        float clampedPx = clamp(aParams.y * pxPerUnit, mix(5.5, 12.0, named), mix(18.0, 22.0, named));
+        vPx = clampedPx;
         mv.xy += position.xy * (clampedPx / pxPerUnit);
         gl_Position = projectionMatrix * mv;
       }
@@ -110,35 +118,29 @@ export class PointsSystem {
       depthWrite: false,
       depthTest: true,
       depthFunc: THREE.LessEqualDepth,
+      toneMapped: false,
       uniforms: {
         uViewportSize: { value: new THREE.Vector2(900, 600) },
-        uBloomScale: { value: 1.55 },
-        uIsLight: { value: initialTheme === 'light' ? 1.0 : 0.0 },
+        uIsLight: { value: 0 },
       },
       vertexShader,
       fragmentShader: `
         varying vec2 vUv;
         varying vec3 vColor;
         varying float vBrightness;
-        uniform float uBloomScale;
+        varying float vPx;
         uniform float uIsLight;
         void main() {
           if (vBrightness <= 0.001) discard;
           float d = length(vUv - vec2(0.5));
           if (d > 0.5) discard;
-          if (uIsLight > 0.5) {
-            // 明底珠点：清晰实心核 + 细白外圈，保证在浅底和肤色上都利落
-            float core = smoothstep(0.28, 0.16, d);
-            float rim = smoothstep(0.42, 0.26, d) * (1.0 - core);
-            vec3 col = mix(vec3(1.0, 0.99, 0.96), vColor, core);
-            float alpha = clamp((core * 0.96 + rim * 0.72) * min(1.15, vBrightness), 0.0, 0.98);
-            gl_FragColor = vec4(col, alpha);
-          } else {
-            float core = smoothstep(0.22, 0.0, d);
-            float halo = smoothstep(0.5, 0.1, d) * 0.68;
-            float intensity = (core * 1.45 + halo) * vBrightness;
-            gl_FragColor = vec4(min(vec3(2.2), vColor * intensity * uBloomScale), min(1.0, (core + halo) * vBrightness * 1.2));
-          }
+          // 深线配白边，亮线配黑边；看全身时寻常的穴只有几像素，边会把经脉线切碎，就不画
+          float core = smoothstep(0.30, 0.19, d);
+          float rim = smoothstep(0.46, 0.32, d) * (1.0 - core) * smoothstep(7.0, 11.0, vPx);
+          vec3 ink = uIsLight > 0.5 ? vColor : min(vec3(2.0), vColor * 1.35 * max(1.0, vBrightness));
+          vec3 ring = uIsLight > 0.5 ? vec3(1.0, 0.98, 0.94) : vec3(0.020, 0.014, 0.010);
+          gl_FragColor = vec4(mix(ring, ink, core / max(core + rim, 0.001)), (core * 0.98 + rim * 0.80) * min(1.0, vBrightness * 1.1));
+          ${INK_OUTPUT}
         }
       `,
     });
@@ -148,6 +150,7 @@ export class PointsSystem {
       depthWrite: false,
       depthTest: true,
       depthFunc: THREE.GreaterDepth,
+      toneMapped: false,
       uniforms: {
         uViewportSize: { value: new THREE.Vector2(900, 600) },
         uScale: { value: 0.2 },
@@ -164,6 +167,7 @@ export class PointsSystem {
           if (d > 0.5) discard;
           float a = smoothstep(0.5, 0.0, d) * uScale * min(1.0, vBrightness);
           gl_FragColor = vec4(vColor * 0.55, a);
+          ${INK_OUTPUT}
         }
       `,
     });
@@ -184,15 +188,15 @@ export class PointsSystem {
     this.shadowMesh.instanceMatrix.needsUpdate = true;
     this.group.add(this.instancedMesh, this.shadowMesh);
 
-    const accentHex = initialTheme === 'light' ? '#b83227' : '#e8c66a';
     this.activeMaterial = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       depthTest: false,
+      toneMapped: false,
       uniforms: {
-        uColor: { value: new THREE.Color(accentHex) },
+        uColor: { value: new THREE.Color() },
         uTime: { value: 0 },
-        uBoost: { value: initialTheme === 'light' ? 1.0 : 1.5 },
+        uBoost: { value: 1 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -215,6 +219,7 @@ export class PointsSystem {
           float core = smoothstep(0.25, 0.0, d) * 1.75;
           float halo = smoothstep(0.5, 0.12, d) * 0.72 * breathe;
           gl_FragColor = vec4(uColor * (core + halo) * uBoost, min(1.0, core + halo));
+          ${INK_OUTPUT}
         }
       `,
     });
@@ -226,11 +231,12 @@ export class PointsSystem {
       transparent: true,
       depthWrite: false,
       depthTest: false,
+      toneMapped: false,
       uniforms: {
-        uColor: { value: new THREE.Color(accentHex) },
+        uColor: { value: new THREE.Color() },
         uTime: { value: 0 },
         uPhaseOffset: { value: 0 },
-        uBoost: { value: initialTheme === 'light' ? 1.0 : 1.85 },
+        uBoost: { value: 1 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -252,7 +258,8 @@ export class PointsSystem {
           if (d > 0.5) discard;
           float t = mod(uTime + uPhaseOffset, 2.2) / 2.2;
           float ring = smoothstep(0.04, 0.0, abs(d - t * 0.45));
-          gl_FragColor = vec4(uColor * ring * uBoost, ring * (1.0 - t) * 0.85);
+          gl_FragColor = vec4(uColor * uBoost, ring * (1.0 - t) * 0.85);
+          ${INK_OUTPUT}
         }
       `,
     });
@@ -266,29 +273,28 @@ export class PointsSystem {
     this.activeGroup.renderOrder = 45;
     this.activeGroup.visible = false;
     this.group.add(this.activeGroup);
+    this.setInk(initialInk);
   }
 
-  public setTheme(theme: SceneTheme) {
-    this.theme = theme;
-    const isLight = theme === 'light';
+  public setInk(ink: SceneTheme) {
+    const isLight = ink === 'light';
     (this.pointMaterial.uniforms['uIsLight'] as { value: number }).value = isLight ? 1.0 : 0.0;
     (this.shadowMaterial.uniforms['uScale'] as { value: number }).value = isLight ? 0.24 : 0.18;
 
     const accent = new THREE.Color(isLight ? '#b83227' : '#e8c66a');
     (this.activeMaterial.uniforms['uColor'] as { value: THREE.Color }).value.copy(accent);
-    (this.activeMaterial.uniforms['uBoost'] as { value: number }).value = isLight ? 1.0 : 1.5;
+    (this.activeMaterial.uniforms['uBoost'] as { value: number }).value = isLight ? 0.8 : 1.5;
     (this.rippleMaterial.uniforms['uColor'] as { value: THREE.Color }).value.copy(accent);
-    (this.rippleMaterial.uniforms['uBoost'] as { value: number }).value = isLight ? 1.0 : 1.85;
+    (this.rippleMaterial.uniforms['uBoost'] as { value: number }).value = isLight ? 0.9 : 1.6;
     const mat2 = this.ripple2.material as THREE.ShaderMaterial;
     (mat2.uniforms['uColor'] as { value: THREE.Color }).value.copy(accent);
-    (mat2.uniforms['uBoost'] as { value: number }).value = isLight ? 1.0 : 1.85;
+    (mat2.uniforms['uBoost'] as { value: number }).value = isLight ? 0.9 : 1.6;
 
     const colorAttr = this.instancedMesh.geometry.getAttribute('aColor') as THREE.InstancedBufferAttribute;
     const arr = colorAttr.array as Float32Array;
-    const tmp = new THREE.Color();
     for (let i = 0; i < this.allPoints.length; i++) {
       const it = this.allPoints[i]!;
-      tmp.set(meridianColor(it.meridianId, theme));
+      const tmp = inkColor(meridianColor(it.meridianId, ink), ink);
       arr[i * 3] = tmp.r;
       arr[i * 3 + 1] = tmp.g;
       arr[i * 3 + 2] = tmp.b;
@@ -334,16 +340,22 @@ export class PointsSystem {
   private refreshInstances() {
     const paramsAttr = this.instancedMesh.geometry.getAttribute('aParams') as THREE.InstancedBufferAttribute;
     const arr = paramsAttr.array as Float32Array;
+    // 交会穴在每条经上各有一颗，叠在同一处。点名时只亮一颗：当前经上有就用当前经的颜色，否则用本经的
+    const onCurrent = new Set(this.allPoints.filter((it) => it.meridianId === this.currentMeridianId).map((it) => it.id));
     for (let i = 0; i < this.allPoints.length; i++) {
       const it = this.allPoints[i]!;
       const isHi = this.highlightPointSet.has(it.id);
+      if (isHi && it.meridianId !== (onCurrent.has(it.id) ? this.currentMeridianId : it.point.meridianId)) {
+        arr[i * 2] = 0;
+        continue;
+      }
       const isVis = this.visibleMeridianSet.has(it.meridianId);
       const isCur = it.meridianId === this.currentMeridianId;
       let brightness = 0;
       let size = 0.022;
       if (isHi) {
         brightness = 1.25;
-        size = 0.03;
+        size = NAMED_SIZE;
       } else if (isVis) {
         brightness = isCur ? 1.0 : 0.48;
       }
