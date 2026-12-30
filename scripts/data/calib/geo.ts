@@ -50,6 +50,22 @@ export function normalAt(p: V): V {
   return arr(n.normalize());
 }
 
+const SPHERE: V[] = Array.from({ length: 64 }, (_, i) => {
+  const y = 1 - (2 * (i + 0.5)) / 64;
+  const r = Math.sqrt(1 - y * y);
+  return [Math.cos(i * 2.399963) * r, y, Math.sin(i * 2.399963) * r];
+});
+/** p 是否落在网格的内表面（口腔、鼻腔、眼窝内壁）：朝外法向半球打射线，全部在近处撞上体表即是。腋窝等褶皱仍有出口，不算 */
+export function isInside(p: V, reach = 0.35): boolean {
+  const n = normalAt(p);
+  const o = add(p, n, 0.004);
+  return SPHERE.every((d) => {
+    if (d[0] * n[0] + d[1] * n[1] + d[2] * n[2] < 0.15) return true;
+    const h = hit(o, d);
+    return !!h && dist(h, o) < reach;
+  });
+}
+
 /** 头部中心与球坐标方向：az 0 = 前(+z)，90 = 左(+x)；el 0 = 水平，90 = 正上 */
 export const HEAD_C: V = [0, 2.52, 0.03];
 export function dirAE(azDeg: number, elDeg: number): V {
@@ -154,6 +170,24 @@ export class Segment {
   }
   at(t: number, deg: number): V {
     return must(hit(this.center(t), this.dir(t, deg)), `Segment.at(${t},${deg})`);
+  }
+  /** 体表点高度恰为 y 的 at(t, deg)：射线随轴线倾斜，体表点会比轴心略高或略低，这里迭代修正 */
+  atY(y: number, deg: number): V {
+    const dy = this.b[1] - this.a[1];
+    let t = (y - this.a[1]) / dy;
+    let p = this.at(t, deg);
+    for (let i = 0; i < 12 && Math.abs(p[1] - y) > 1e-5; i++) {
+      t += (y - p[1]) / dy;
+      p = this.at(t, deg);
+    }
+    return p;
+  }
+  /** 体表两点 p、q 连线上轴向参数为 t 的体表点：取弦上该处，再自轴心朝它射出（前臂旋转时比按角度插值更贴近皮面直线） */
+  onLine(p: V, q: V, t: number): V {
+    const tp = this.tOf(p);
+    const c = lerp(p, q, (t - tp) / (this.tOf(q) - tp));
+    const o = this.center(t);
+    return must(hit(o, [c[0] - o[0], c[1] - o[1], c[2] - o[2]]), `Segment.onLine(${t})`);
   }
   /** 体表点 p 在本节段上的轴向参数 */
   tOf(p: V): number {

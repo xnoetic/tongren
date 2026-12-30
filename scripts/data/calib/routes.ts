@@ -4,6 +4,7 @@
 import { F, B, T, L, near, type V } from './geo.ts';
 import { radial } from './head.ts';
 import { SEGMENTS } from './limbs.ts';
+import { AXILLARY_FOLD } from './landmarks.ts';
 
 export type Token = string | V;
 export interface RouteDef {
@@ -18,20 +19,20 @@ export function routes(): Record<string, RouteDef> {
   const bi = (...paths: Token[][]): RouteDef => ({ side: 'bilateral', paths });
   const mid = (...paths: Token[][]): RouteDef => ({ side: 'midline', paths });
   const groin = F(0.17, 0.05); // 腹股沟（阴器外侧）
-  const axFold = F(0.555, 1.38); // 腋前纹头
+  const axFold = F(...AXILLARY_FOLD); // 腋前纹头
 
   return {
     lu: bi(['LU1', 'LU2', 'LU3', 'LU4', 'LU5', 'LU6', forearm.at(0.62, 50), forearm.at(0.76, 62), ...range('LU', 7, 11)]),
     li: bi([...range('LI', 1, 18), 'ST5', 'ST4', 'LI19', 'LI20']),
     // 面部支：承泣下行至地仓，绕颊车上耳前至头维；主干：自大迎下人迎循胸腹下行至足
     st: bi(range('ST', 1, 8), ['ST5', ...range('ST', 9, 45)]),
-    sp: bi([...range('SP', 1, 10), thigh.at(0.55, -65), thigh.at(0.3, -68), ...range('SP', 11, 21)]),
+    sp: bi(range('SP', 1, 21)),
     ht: bi(['HT1', 'HT2', 'HT3', forearm.at(0.25, -60), forearm.at(0.6, -58), ...range('HT', 4, 9)]),
     si: bi([...range('SI', 1, 8), upperArm.at(0.7, -160), upperArm.at(0.35, -168), ...range('SI', 9, 19)]),
     // 膀胱经：内侧线（睛明→委中）与外侧线（附分→秩边，循股外后廉合于委中→至阴）
     bl: bi(range('BL', 1, 40), [...range('BL', 41, 54), thigh.at(0.15, 172), thigh.at(0.45, 168), thigh.at(0.75, 168), 'BL40', ...range('BL', 55, 67)]),
     ki: bi([...range('KI', 1, 10), thigh.at(0.8, -135), thigh.at(0.5, -115), thigh.at(0.2, -95), groin, ...range('KI', 11, 27)]),
-    pc: bi(['PC1', axFold, 'PC2', 'PC3', forearm.at(0.2, 0), ...range('PC', 4, 9)]),
+    pc: bi(['PC1', axFold, ...range('PC', 2, 9)]),
     te: bi([...range('TE', 1, 20), L(2.49, 0.09), 'TE21', 'TE22', 'TE23']),
     gb: bi([
       ...range('GB', 1, 12),
@@ -57,7 +58,8 @@ export function routes(): Record<string, RouteDef> {
     ),
     // 带脉绕身一周：左右各半圈，自背部命门起，经带脉、五枢、维道至前正中
     dai: bi(['GV4', B(0.15, 0.665), B(0.3, 0.665), T(0.66, 112), 'GB26', 'GB27', 'GB28', F(0.18, 0.335), F(0, 0.34)]),
-    yinqiao: bi(['KI6', 'KI8', leg.at(0.45, -105), leg.at(0.1, -120), thigh.at(0.75, -100), thigh.at(0.35, -90), groin, F(0.12, 0.6), F(0.12, 1.3), 'ST12', 'ST9', 'ST3', 'BL1']),
+    // 出人迎之前、入頄：越下颌缘时要给航点，否则最近点会吸附到口腔内壁
+    yinqiao: bi(['KI6', 'KI8', leg.at(0.45, -105), leg.at(0.1, -120), thigh.at(0.75, -100), thigh.at(0.35, -90), groin, F(0.12, 0.6), F(0.12, 1.3), 'ST12', 'ST9', F(0.13, 2.15), F(0.118, 2.25), 'ST3', 'BL1']),
     yangqiao: bi([
       'BL62',
       'BL61',

@@ -3,6 +3,7 @@
 //   肋间隙在乳头线上的高度按「乳头 = 第 4 肋间隙」推定，越近胸骨越高（肋骨自胸骨向外下斜）。
 // 背腰：C7 棘突 (0, 1.963) 实测；胸椎棘突间距按本模型躯干比例推定，肩胛下角≈T7、脐≈L3。后正中线旁开 1.5 / 3 寸 = 0.15 / 0.30。
 import { F, B, T, Arc, hit, near, type V } from './geo.ts';
+import { HIATUS, PUBIS } from './landmarks.ts';
 
 const NIP = [1.65, 1.516, 1.383, 1.239, 1.125, 1.012, 0.9]; // 第 1~7 肋间隙在乳头线（x 0.40）上的高度
 const STERNAL = [0.02, 0.04, 0.06, 0.09, 0.09, 0.09, 0.09]; // 胸骨旁比乳头线高出的量
@@ -23,14 +24,13 @@ export const below = (name: string) => {
   return i + 1 < SP.length ? (SP[i]! + SP[i + 1]!) / 2 : (SP[i]! + SACRAL[0]!) / 2;
 };
 const SACRAL = [0.36, 0.29, 0.22, 0.15]; // 第 1~4 骶后孔高度
-const HIATUS = 0.09;
 
 export function trunkPoints(): Record<string, V> {
   const P: Record<string, V> = {};
   const navel = 0.614;
   const xiphi = ics(5, 0); // 胸剑联合（第 5 肋间隙胸骨端，本模型胸骨下端凹陷处）
   const cUp = (xiphi - navel) / 8;
-  const pubis = 0.185; // 耻骨联合上缘（下腹与阴阜交界横纹）
+  const pubis = PUBIS;
   const cLow = (navel - pubis) / 5;
   const cChest = (1.812 - xiphi) / 9;
   const up = (n: number) => navel + n * cUp;
@@ -101,9 +101,7 @@ export function trunkPoints(): Record<string, V> {
   P.GB25 = T(0.73, 110);
   P.GB26 = hit([0, navel, P.LR13[2]], [1, 0, 0])!;
   P.GB27 = F(0.36, low(3));
-  P.GB28 = F(0.37, 0.3);
-  P.GB29 = near([0.52, 0.05, 0.04]);
-  P.GB30 = B(0.4, -0.13);
+  P.GB28 = F(0.36 - 0.035, low(3) - 0.035); // 五枢内下 0.5 寸
   P.PC1 = new Arc([0, ics(4, 0.5), -0.05], [0, 0, 1], [1, 0, 0], 0, 100, 0.25).at(0.51);
   P.LU2 = F(0.46, 1.765);
   P.LU1 = F(0.5, 1.665);
@@ -128,7 +126,6 @@ export function trunkPoints(): Record<string, V> {
   SACRAL.forEach((y, i) => (P[`BL${27 + i}`] = B(0.15, y)));
   [0.09, 0.08, 0.07, 0.06].forEach((x, i) => (P[`BL${31 + i}`] = B(x, SACRAL[i]!)));
   P.BL35 = B(0.05, -0.06);
-  P.BL36 = B(0.16, -0.235);
   const outer = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T9', 'T10', 'T11', 'T12', 'L1', 'L2'];
   outer.forEach((v, i) => (P[`BL${41 + i}`] = B(0.3, below(v))));
   P.BL53 = B(0.3, SACRAL[1]!);
