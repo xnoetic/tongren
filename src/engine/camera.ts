@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { ViewPreset, ViewportInsets } from '../types.ts';
-import { computeFlyDuration, computeViewOffset, easeInOutCubic, interpolateCameraOffset } from './math.ts';
+import { CAMERA_FOV, computeFlyDuration, computeViewOffset, easeInOutCubic, interpolateCameraOffset } from './math.ts';
 
 /**
  * 运镜系统（嵌入防滚屏劫持增强版）：
@@ -56,7 +56,7 @@ export class CameraSystem {
     this.viewportW = Math.max(1, width);
     this.viewportH = Math.max(1, height);
 
-    this.camera = new THREE.PerspectiveCamera(34, this.viewportW / this.viewportH, 0.1, 500);
+    this.camera = new THREE.PerspectiveCamera(CAMERA_FOV, this.viewportW / this.viewportH, 0.1, 500);
     this.camera.position.set(0, 0.6, 10.2);
 
     this.controls = new OrbitControls(this.camera, domElement);

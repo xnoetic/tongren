@@ -3,6 +3,7 @@ import type { AtlasData, AtlasPoint, SceneTheme, Side } from '../types.ts';
 import { getMeridianPointIds } from '../query.ts';
 import { meridianColor } from '../palette.ts';
 import { INK_OUTPUT, inkColor } from './ink.ts';
+import { clearMeridians } from './meridians.ts';
 
 export interface PointItem {
   id: string;
@@ -17,8 +18,9 @@ export interface PointItem {
 const NAMED_SIZE = 0.032;
 
 /** 同时亮着三条以上经脉时，只画（也只能点）当前这一条的穴位，其余留线，免得满身是点。 */
-export function pointMeridians(visibleIds: readonly string[], currentId: string): readonly string[] {
-  return visibleIds.length <= 2 ? visibleIds : visibleIds.filter((id) => id === currentId);
+export function pointMeridians(visibleIds: readonly string[], currentId: string, lit: readonly string[]): readonly string[] {
+  const clear = clearMeridians(visibleIds, currentId, lit);
+  return clear.length <= 2 ? clear : clear.filter((id) => id === currentId);
 }
 
 /**
@@ -302,9 +304,9 @@ export class PointsSystem {
     colorAttr.needsUpdate = true;
   }
 
-  public setVisibleMeridians(visibleIds: readonly string[], currentId: string) {
+  public setVisibleMeridians(visibleIds: readonly string[], currentId: string, lit: readonly string[]) {
     this.currentMeridianId = currentId;
-    this.visibleMeridianSet = new Set(pointMeridians(visibleIds, currentId));
+    this.visibleMeridianSet = new Set(pointMeridians(visibleIds, currentId, lit));
     this.refreshInstances();
   }
 

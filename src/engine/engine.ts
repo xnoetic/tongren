@@ -62,7 +62,8 @@ export interface MeridianEngine {
   setBodyStyle(style: BodyStyle): void;
   setBodyOpacity(opacity: number): void;
   setTcmData(tcm: TcmAtlasData | null): void;
-  setVisibleMeridians(ids: readonly string[], currentId: string): void;
+  /** lit：当前经脉之外也要画清楚的几条（一步同时讲到的、读者点开的），其余可见的压成底纹 */
+  setVisibleMeridians(ids: readonly string[], currentId: string, lit?: readonly string[]): void;
   setHighlightPoints(pointIds: readonly string[]): void;
   setInternalVisible(visible: boolean): void;
   setGuidesVisible(visible: boolean): void;
@@ -71,6 +72,8 @@ export interface MeridianEngine {
   focusPoint(pointId: string | null, side: Side, opts?: { fly?: boolean; camera?: boolean; trace?: boolean; meridianId?: string }): void;
   frameTargets(targets: readonly Vec3[], view?: ViewPreset, pad?: number, fly?: boolean): void;
   getOverlayFramePoints(): Vec3[];
+  /** 正画着的体内线上的一串点，框景时好把线也收进画面 */
+  getInternalFramePoints(): Vec3[];
   setView(view: ViewPreset, fly?: boolean): void;
   setOverview(direction: [number, number, number], halfWidth?: number, fly?: boolean): void;
   zoomBy(factor: number): void;
@@ -165,6 +168,7 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
 
   let visibleMeridians = [...options.visibleMeridians];
   let currentMeridian = options.currentMeridian;
+  let litMeridians: readonly string[] = [];
   let selectedPoint = options.selectedPoint;
   let highlightPoints = new Set(options.highlightPoints ?? []);
   let currentSide: Side = options.side;
@@ -211,14 +215,14 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
     guidesSystem.setGuide(showGuides && pt ? pt.guides?.[sideIndex(pt, currentSide)] ?? null : null);
   };
 
-  meridiansSystem.setVisibleMeridians(visibleMeridians, currentMeridian);
+  meridiansSystem.setVisibleMeridians(visibleMeridians, currentMeridian, litMeridians);
   internalSystem.setVisibleMeridians(visibleMeridians, currentMeridian);
   internalSystem.setEnabled(options.showInternal);
   syncInternal();
-  pointsSystem.setVisibleMeridians(visibleMeridians, currentMeridian);
+  pointsSystem.setVisibleMeridians(visibleMeridians, currentMeridian, litMeridians);
   pointsSystem.setHighlightPoints([...highlightPoints]);
   pointsSystem.setSelectedPoint(selectedPoint, currentSide);
-  labelsSystem.setSelectedPoint(selectedPoint, currentSide, currentMeridian);
+  labelsSystem.setSelectedPoint(selectedPoint, currentSide);
   applyGuides();
 
   const modelCenter = new THREE.Vector3(...data.model.center);
@@ -270,7 +274,8 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
     cutaneousSystem.update(timeSec);
     guidesSystem.setCameraPosition(cameraSystem.camera.position);
     guidesSystem.update(timeSec);
-    meridiansSystem.update(timeSec);
+    const viewDir = cameraSystem.camera.position.clone().sub(cameraSystem.controls.target);
+    meridiansSystem.update(timeSec, viewDir);
     pointsSystem.update(timeSec);
     overlaysSystem.update(timeSec);
     organsSystem.update(timeSec);
@@ -279,7 +284,7 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
 
     const screenMap = pickingSystem.updateCandidates(
       pointsSystem.allPoints,
-      new Set(pointMeridians(visibleMeridians, currentMeridian)),
+      new Set(pointMeridians(visibleMeridians, currentMeridian, litMeridians)),
       highlightPoints,
       width,
       height,
@@ -287,25 +292,8 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
     pickingSystem.setStationCandidates(routeSystem.projectStations(cameraSystem.camera, width, height));
     pickingSystem.setOverlayCandidates(overlaysSystem.projectPickCandidates(cameraSystem.camera, width, height));
 
-    const branchPositions: Array<{ branch: 'inner' | 'outer'; screenX: number; screenY: number }> = [];
-    for (const bm of meridiansSystem.getBranchMidpoints()) {
-      if (cameraSystem.camera.position.z - bm.position.z > -0.2) continue;
-      tempV.copy(bm.position).project(cameraSystem.camera);
-      if (tempV.z <= 1) {
-        branchPositions.push({
-          branch: bm.branch,
-          screenX: (tempV.x * 0.5 + 0.5) * width,
-          screenY: (-tempV.y * 0.5 + 0.5) * height,
-        });
-      }
-    }
-
-    // 全身视角下两条侧线挨得太近，字会叠在一起；推近后再标
-    const xs = branchPositions.map((b) => b.screenX).sort((x, y) => x - y);
-    if (xs.some((x, i) => i > 0 && x - xs[i - 1]! < 48)) branchPositions.length = 0;
-
     labelsSystem.setOverview(cameraSystem.inOverview);
-    labelsSystem.updatePositions(width, height, screenMap, branchPositions);
+    labelsSystem.updatePositions(width, height, screenMap);
     const callouts = [
       ...overlaysSystem.projectCallouts(cameraSystem.camera, width, height),
       ...internalSystem.projectStations(cameraSystem.camera, width, height),
@@ -314,15 +302,24 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
     const placed = callouts.filter((it) => it.kind !== 'bracket');
     labelsSystem.updateCallouts(callouts, placed.length ? silhouetteOf(placed) : null, width, height);
 
-    const project = (v: THREE.Vector3) => {
+    const project = (v: THREE.Vector3, reach = 1.1) => {
       tempV.copy(v).project(cameraSystem.camera);
-      if (tempV.z > 1 || tempV.x < -1.1 || tempV.x > 1.1 || tempV.y < -1.1 || tempV.y > 1.1) return null;
+      if (tempV.z > 1 || Math.abs(tempV.x) > reach || Math.abs(tempV.y) > reach) return null;
       return { x: (tempV.x * 0.5 + 0.5) * width, y: (-tempV.y * 0.5 + 0.5) * height };
     };
+
+    const branches = meridiansSystem.getBranchSpots().map(({ branch, spots }) => ({
+      branch,
+      spots: spots.flatMap((p) => (cameraSystem.camera.position.z - p.z > -0.2 ? [] : project(p, Infinity) ?? [])),
+    }));
+    // 全身视角下两条侧线挨得太近，字会叠在一起；推近后再标
+    const xs = branches.flatMap(({ spots }) => spots[0]?.x ?? []).sort((x, y) => x - y);
+    const crowded = xs.some((x, i) => i > 0 && x - xs[i - 1]! < 48);
+    labelsSystem.updateBranches(crowded ? [] : branches, width, height, screenMap);
+
     const ruler = guidesSystem.rulerAnchors();
     labelsSystem.updateRuler(ruler ? { cun: ruler.cun, surface: ruler.surface, mid: project(ruler.mid) } : null);
 
-    const viewDir = cameraSystem.camera.position.clone().sub(cameraSystem.controls.target);
     const azimuth = Math.atan2(viewDir.x, viewDir.z);
     const facing = !cameraSystem.inOverview ? null
       : Math.abs(azimuth) < (50 * Math.PI) / 180 ? 'front'
@@ -423,6 +420,10 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
       return overlaysSystem.getFramePoints().map((p) => [p.x, p.y, p.z] as Vec3);
     },
 
+    getInternalFramePoints() {
+      return internalSystem.trail.map((p) => [p.x, p.y, p.z] as Vec3);
+    },
+
     setBodyStyle(nextStyle) {
       style = nextStyle;
       bodySystem.setStyle(style);
@@ -435,14 +436,14 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
       renderPaused();
     },
 
-    setVisibleMeridians(ids, currentId) {
+    setVisibleMeridians(ids, currentId, lit = []) {
       visibleMeridians = [...ids];
       currentMeridian = currentId;
-      meridiansSystem.setVisibleMeridians(ids, currentId);
+      litMeridians = lit;
+      meridiansSystem.setVisibleMeridians(ids, currentId, lit);
       internalSystem.setVisibleMeridians(ids, currentId);
       syncInternal();
-      pointsSystem.setVisibleMeridians(ids, currentId);
-      labelsSystem.setSelectedPoint(selectedPoint, currentSide, currentMeridian);
+      pointsSystem.setVisibleMeridians(ids, currentId, lit);
       applyGuides();
     },
 
@@ -468,7 +469,7 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
       currentSide = side;
       applyGuides();
       pointsSystem.setSelectedPoint(pointId, side);
-      labelsSystem.setSelectedPoint(pointId, side, currentMeridian);
+      labelsSystem.setSelectedPoint(pointId, side);
 
       if (!pointId || opts?.camera === false) return;
       const pt = data.points[pointId];
@@ -525,7 +526,6 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
       const prev = routeStationIndex;
       routeStationIndex = index;
       routeSystem.focus(index);
-      if (!view) return;
       const fly = (opts?.fly ?? true) && !reducedMotion;
       const traced =
         Boolean(opts?.trace) &&
@@ -535,7 +535,7 @@ export function createMeridianEngine(options: MeridianEngineOptions): MeridianEn
         (index === prev + 1 || (index === 0 && prev > 0)) &&
         routeSystem.startTrace(prev, index);
       if (!traced) routeSystem.stopTrace();
-      cameraSystem.flyTo(new THREE.Vector3(...view.position), new THREE.Vector3(...view.target), fly);
+      if (view) cameraSystem.flyTo(new THREE.Vector3(...view.position), new THREE.Vector3(...view.target), fly);
     },
 
     setPaused(nextPaused) {

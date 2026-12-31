@@ -3,14 +3,19 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import * as THREE from 'three';
 
 import { searchPoints, getMeridianPointIds, sideIndex } from '../../src/query.ts';
 import { meridianColor, MERIDIAN_META } from '../../src/palette.ts';
-import { buildStepRouteOverlay, LANDMARKS, resolveStepAnchor } from '../../src/landmarks.ts';
+import { buildStepRouteOverlay, LANDMARKS, pointsBeyondCloseup, resolveStepAnchor } from '../../src/landmarks.ts';
 import { createTourState, updateTour, ringFraction } from '../../src/tour.ts';
 import { pitchForMeridian } from '../../src/audio/chime.ts';
 import { pitchFor, VoiceDebounceScheduler } from '../../src/audio/model.ts';
-import { computeCardPlacement, computeViewOffset, facesCamera, pickClosestPoint, placeLabel } from '../../src/engine/math.ts';
+import {
+  computeCardPlacement, computeViewOffset, facesCamera, freeSpot, nearestMarker, pickClosestPoint, placeLabel, spreadLabels,
+} from '../../src/engine/math.ts';
+import { clearMeridians, MeridiansSystem } from '../../src/engine/meridians.ts';
+import { pointMeridians } from '../../src/engine/points.ts';
 import { resolveTcmNode, nodeCentroid, specNeedsTcmData } from '../../src/tcm.ts';
 import { restingOpacity } from '../../src/solidity.ts';
 
@@ -131,8 +136,83 @@ test('3D 拾取优先非遮挡穴位、卡片避让不出安全视口', () => {
   assert.deepEqual(place(upRight), { x: 214, y: 214 });
   assert.deepEqual(place(upRight, downRight), { x: 86, y: 156 });
 
+  // 正面看左右两处足三里一样远：名字挂在当前这一侧；转过去以后跟到近的那侧
+  const leg = (x) => ({ position: [x, -1, 0.1], normal: [0, 0, 1], kind: 'point' });
+  assert.equal(nearestMarker([leg(0.3), leg(-0.3)], [-0.1, 0, 8]).position[0], 0.3);
+  assert.equal(nearestMarker([leg(0.3), leg(-0.3)], [-8, 0, 1]).position[0], -0.3);
+
   assert.equal(sideIndex(data.points.CV4, 'right'), 0, '中线穴左右共用索引 0');
   assert.equal(sideIndex(data.points.ST36, 'right'), 1, '双侧穴右侧取索引 1');
+});
+
+test('标注互不相压：同侧排成一列，窄画面里左右碰得上的也上下让开；线上的名字没有空处就不写', () => {
+  const slot = (side, x, width, y) => ({ side, x, width, y });
+  const spread = (...slots) => (spreadLabels(slots, 20, 46, 400), slots.map((s) => s.y));
+  // 手机上「腰尻部」「督脉」两条长标注同高，左右叠在一起
+  assert.deepEqual(spread(slot('left', 12, 230, 200), slot('right', 160, 218, 200)), [200, 220]);
+  assert.deepEqual(spread(slot('left', 12, 230, 203), slot('right', 160, 218, 200)), [203, 223], '高低差一点点时仍是左边在上');
+  assert.deepEqual(spread(slot('left', 12, 230, 260), slot('right', 160, 218, 250)), [270, 250]);
+  // 宽画面里两列碰不上，各留原处
+  assert.deepEqual(spread(slot('left', 12, 230, 200), slot('right', 600, 218, 200)), [200, 200]);
+  assert.deepEqual(spread(slot('right', 600, 90, 390), slot('right', 640, 90, 395), slot('right', 620, 90, 398)), [360, 380, 400], '压到底边就往上让');
+
+  const write = (spots, ...taken) => freeSpot(spots, { width: 40, height: 18 }, { width: 400, height: 300 }, { top: 0, right: 0, bottom: 0, left: 0 }, taken);
+  const line = [{ x: 200, y: 150 }, { x: 200, y: 110 }, { x: 200, y: 190 }];
+  const callout = { x: 100, y: 140, width: 120, height: 20 };
+  assert.deepEqual(write(line), { x: 180, y: 141, width: 40, height: 18 });
+  assert.equal(write(line, callout).y, 101, '正中有字就沿线挪开');
+  assert.equal(write([{ x: 395, y: 150 }]), null, '会被画面边切掉的不写');
+  assert.equal(write(line, { x: 0, y: 0, width: 400, height: 300 }), null);
+});
+
+test('一步讲到几条经就亮几条；讲到的穴位散在各处时不凑近其中一处', () => {
+  const all = ['ren', 'du', 'st', 'gb', 'bl'];
+  assert.deepEqual(clearMeridians(all, 'ren', []), ['ren'], '没有点名的只亮当前这条');
+  assert.deepEqual(clearMeridians(all, 'ren', ['ren', 'du']), ['ren', 'du']);
+  assert.deepEqual(clearMeridians(['st', 'gb'], 'st', []), ['st', 'gb'], '只开着两条时都看得清');
+  assert.deepEqual(pointMeridians(all, 'ren', ['ren', 'du']), ['ren', 'du']);
+
+  const beyond = (points) => pointsBeyondCloseup(data, resolveStepAnchor(data, { label: '一步', points }, 'left').view, points, 'left');
+  assert.equal(beyond(['LU9', 'LU8', 'LU7']), null, '寸口三处挨着，照旧凑近看');
+  assert.equal(beyond(['GV20']), null);
+  const far = beyond(['GV20', 'CV1', 'ST36']);
+  assert.ok(far, '从头顶到会阴、小腿，凑近百会就看不到别处');
+  for (const id of ['GV20', 'CV1', 'ST36'])
+    for (const p of data.points[id].positions) assert.ok(far.some((q) => q.every((v, i) => v === p[i])), `${id} 要收进画面`);
+});
+
+test('侧看时，讲到的任督被胸背肌肉挡住的一段也画清楚；正面看、只作底纹和别的经都不变', () => {
+  const system = new MeridiansSystem(data, true, 'light');
+  /** 画面上每条线被挡住的一段有多浓 */
+  const hidden = (visible, current, lit, from) => {
+    system.setVisibleMeridians(visible, current, lit);
+    system.update(0, new THREE.Vector3(...from));
+    const alphas = [];
+    system.group.traverseVisible((o) => {
+      if (o.material?.depthFunc === THREE.GreaterDepth) alphas.push(o.material.uniforms.uAlpha.value);
+    });
+    return alphas;
+  };
+  const front = [0, 0.4, 5];
+  const side = [-5, 0.4, 0.5];
+  const compare = (...args) => [hidden(...args, front), hidden(...args, side)];
+
+  for (const id of ['cv', 'gv']) {
+    const [faint, clear] = compare([id], id, []);
+    assert.ok(Math.min(...clear) > 2 * Math.max(...faint), `${id} 侧看时应画清楚`);
+    // 镜头已经在侧面，再换到这条经
+    hidden(['st'], 'st', [], side);
+    assert.deepEqual(hidden([id], id, [], side), clear);
+  }
+  const [stFront, stSide] = compare(['st'], 'st', []);
+  assert.deepEqual(stSide, stFront);
+
+  const region = ['st', 'sp', 'gv'];
+  const [backdropFront, backdropSide] = compare(region, 'st', []);
+  assert.deepEqual(backdropSide, backdropFront, '只作底纹的督脉不该跳出来');
+  const [namedFront, namedSide] = compare(region, 'st', ['gv']);
+  assert.notDeepEqual(namedSide, namedFront);
+  system.dispose();
 });
 
 test('dist/atlas-tcm.json 包含完整经外奇穴、脏腑与体表骨度标志，节点解析与按需加载判断正确', () => {

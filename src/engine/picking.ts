@@ -106,6 +106,8 @@ export class PickingSystem {
   }
 
   private handleClick(clientX: number, clientY: number) {
+    // 点完镜头会移走，指针旁的名字不再对得上
+    this.onHover(null, 0, 0);
     const rect = this.domElement.getBoundingClientRect();
     const x = clientX - rect.left;
     const y = clientY - rect.top;

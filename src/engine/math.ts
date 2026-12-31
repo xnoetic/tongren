@@ -2,6 +2,9 @@
 
 import type { RouteOverlay, RouteOverlayLink, RouteOverlayMarker, Side, Vec3, ViewportInsets } from '../types.ts';
 
+/** 镜头的竖直视角（度） */
+export const CAMERA_FOV = 34;
+
 export interface OffsetResult {
   fullWidth: number;
   fullHeight: number;
@@ -159,12 +162,13 @@ export function linksBetween(overlay: RouteOverlay, from: number, to: number): R
   return overlay.links.filter((link) => link.from === from && link.to === to);
 }
 
+/** 离镜头最近的一处；正面看左右两处几乎一样远，取排在前面的（当前这一侧），名字才不会挂到对侧去 */
 export function nearestMarker(markers: readonly RouteOverlayMarker[], camera: Vec3): RouteOverlayMarker | null {
   let best: RouteOverlayMarker | null = null;
   let bestDist = Infinity;
   for (const m of markers) {
     const dist = Math.hypot(m.position[0] - camera[0], m.position[1] - camera[1], m.position[2] - camera[2]);
-    if (dist < bestDist) {
+    if (dist < bestDist - 0.05) {
       bestDist = dist;
       best = m;
     }
@@ -186,6 +190,12 @@ export interface ScreenBox {
   height: number;
 }
 
+export function overlapArea(a: ScreenBox, b: ScreenBox): number {
+  const w = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+  const h = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+  return Math.max(0, w) * Math.max(0, h);
+}
+
 /** 名字放在落点右上；那里已经有字或按钮，就依次试右下、左上、左下，都躲不开时取压得最少的一处 */
 export function placeLabel(
   anchor: { x: number; y: number },
@@ -205,12 +215,54 @@ export function placeLabel(
 
   // 贴边收回来时可能盖住落点本身，也算压着
   const boxes = [...taken, { x: anchor.x - 8, y: anchor.y - 8, width: 16, height: 16 }];
-  const overlap = (x: number, y: number) =>
-    boxes.reduce((sum, b) => {
-      const w = Math.min(x + size.width, b.x + b.width) - Math.max(x, b.x);
-      const h = Math.min(y + size.height, b.y + b.height) - Math.max(y, b.y);
-      return sum + Math.max(0, w) * Math.max(0, h);
-    }, 0);
+  const overlap = (x: number, y: number) => boxes.reduce((sum, b) => sum + overlapArea({ x, y, ...size }, b), 0);
   return [{ x: right, y: up }, { x: right, y: down }, { x: left, y: up }, { x: left, y: down }]
     .reduce((best, spot) => (overlap(spot.x, spot.y) < overlap(best.x, best.y) ? spot : best));
+}
+
+export interface LabelSlot {
+  side: 'left' | 'right';
+  x: number;
+  width: number;
+  /** 字的中线高度 */
+  y: number;
+}
+
+/**
+ * 把标注上下错开到不相压，直接改写 slots 的 y。
+ * 同侧的排成一列；窄画面里两侧的长标注左右碰得上时也要让。落点差不多高时左边的在上，转动人偶时不来回换位。
+ */
+export function spreadLabels(slots: readonly LabelSlot[], minGap: number, top: number, bottom: number) {
+  const rank = (s: LabelSlot) => s.y - (s.side === 'left' ? 6 : 0);
+  const order = [...slots].sort((a, b) => rank(a) - rank(b));
+  const meets = (a: LabelSlot, b: LabelSlot) => a.side === b.side || (a.x < b.x + b.width + 4 && b.x < a.x + a.width + 4);
+  for (let pass = 0; pass < 4; pass++) {
+    for (let i = 0; i < order.length; i++) {
+      const cur = order[i]!;
+      cur.y = Math.max(cur.y, top);
+      for (let j = 0; j < i; j++) if (meets(order[j]!, cur)) cur.y = Math.max(cur.y, order[j]!.y + minGap);
+    }
+    for (let i = order.length - 1; i >= 0; i--) {
+      const cur = order[i]!;
+      cur.y = Math.min(cur.y, bottom);
+      for (let j = i + 1; j < order.length; j++) if (meets(cur, order[j]!)) cur.y = Math.min(cur.y, order[j]!.y - minGap);
+    }
+  }
+}
+
+/** 名字写在线上：spots 按先后挑，取第一处不压着别的、也不出画面的；一处都没有就不写 */
+export function freeSpot(
+  spots: readonly { x: number; y: number }[],
+  size: { width: number; height: number },
+  viewport: { width: number; height: number },
+  insets: ViewportInsets,
+  taken: readonly ScreenBox[],
+): ScreenBox | null {
+  for (const spot of spots) {
+    const box = { x: spot.x - size.width / 2, y: spot.y - size.height / 2, ...size };
+    const inside = box.x >= insets.left + 8 && box.x + box.width <= viewport.width - insets.right - 8
+      && box.y >= insets.top + 8 && box.y + box.height <= viewport.height - insets.bottom - 8;
+    if (inside && taken.every((b) => overlapArea(box, b) === 0)) return box;
+  }
+  return null;
 }

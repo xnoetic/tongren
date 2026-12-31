@@ -16,7 +16,7 @@ import type {
 import { createMeridianEngine, type MeridianEngine } from './engine/engine.ts';
 import { BLADDER_BRANCH_LABELS, meridianColor } from './palette.ts';
 import { getMeridian, getMeridianPointIds, searchPoints, sideIndex } from './query.ts';
-import { buildStepRouteOverlay } from './landmarks.ts';
+import { buildStepRouteOverlay, pointsBeyondCloseup } from './landmarks.ts';
 import { restingOpacity } from './solidity.ts';
 import { resolveTcmNode, specNeedsTcmData } from './tcm.ts';
 import { createTourState, ringFraction, updateTour, type TourState } from './tour.ts';
@@ -261,6 +261,8 @@ export function mountMeridianArtifact(
   let showGuides = spec.showGuides ?? (artifactMode === 'meridian');
   let visibleMeridians: string[] = [...spec.meridians];
   let currentMeridian: string = spec.focusMeridian || visibleMeridians[0] || 'lu';
+  /** 这一步同时讲到的、读者自己点开的几条经，与当前经脉一样要画清楚 */
+  let litMeridians: string[] = [];
   let selectedPointId: string | null = null;
   let selectedExtraId: string | null = null;
   let tour: TourState = createTourState(8);
@@ -436,6 +438,14 @@ export function mountMeridianArtifact(
     engine?.setView(presetView ?? spec.view ?? 'front', fly);
   }
 
+  /** 把散在各处的几个位置一起收进画面；上下拉开大半个人高时就看全身，不把头脚切掉 */
+  function frameSpread(targets: readonly Vec3[], view: ViewPreset, fly: boolean) {
+    const heights = targets.map((p) => p[1]);
+    const span = Math.max(...heights) - Math.min(...heights);
+    if (atlasData && span > atlasData.model.height * 0.7) engine?.setView(view, fly);
+    else engine?.frameTargets(targets, view, 1.2, fly);
+  }
+
   function chime() {
     if (atlasData) audio.play(pitchForMeridian(getMeridian(atlasData, currentMeridian)));
   }
@@ -487,13 +497,19 @@ export function mountMeridianArtifact(
     visibleMeridians = spec.preset === 'twelve'
       ? [...new Set([...spec.meridians, ...stMeridians])]
       : [...stMeridians];
-    currentMeridian = st.meridians?.[0] ?? spec.focusMeridian ?? visibleMeridians[0] ?? 'lu';
-
-    if (typeof st.showInternal === 'boolean') showInternalRoutes(st.showInternal);
 
     const stAllPoints = st.points ?? [];
     const stWhoPoints = stAllPoints.filter((id) => !id.startsWith('EX-'));
     const stExtraPoints = stAllPoints.filter((id) => id.startsWith('EX-'));
+    // 分区图每步都列着整幅图的经脉，讲的只是点到的穴位所在的那几条
+    const regionMeridians = artifactMode === 'region'
+      ? [...new Set(stWhoPoints.flatMap((id) => atlasData?.points[id]?.meridianId ?? []))].filter((id) => stMeridians.includes(id))
+      : [];
+    litMeridians = regionMeridians.length ? regionMeridians : [...(st.meridians ?? [])];
+    currentMeridian = regionMeridians[0] ?? st.meridians?.[0] ?? spec.focusMeridian ?? visibleMeridians[0] ?? 'lu';
+
+    if (typeof st.showInternal === 'boolean') showInternalRoutes(st.showInternal);
+
     const stRefPoints = [...new Set([...(spec.referencePoints ?? []), ...(st.referencePoints ?? [])])];
     const primaryPoint = stWhoPoints[0] ?? null;
     const stationIdx = routeStepToStation.get(tour.index);
@@ -544,18 +560,25 @@ export function mountMeridianArtifact(
     const stepFrame = st.frame ?? spec.frame ?? 'whole';
     const isWholeMeridianStep = stationIdx === undefined && stepFrame !== 'tight' && Boolean(st.meridians?.length) && (stWhoPoints.length !== 1 || Boolean(st.view));
 
-    engine?.setVisibleMeridians(visibleMeridians, currentMeridian);
+    engine?.setVisibleMeridians(visibleMeridians, currentMeridian, litMeridians);
     engine?.setHighlightPoints(stWhoPoints);
     selectedPointId = null;
     selectedExtraId = null;
 
     if (stationIdx !== undefined) {
+      const closeup = routeStationViews[stationIdx] ?? null;
+      const motion = { fly: opts.fly ?? true, trace: opts.trace ?? false };
+      const spread = atlasData && closeup && !opts.initial ? pointsBeyondCloseup(atlasData, closeup, stWhoPoints, side) : null;
       engine?.focusPoint(null, side, { camera: false });
       if (opts.initial) {
         engine?.focusRouteStation(stationIdx, null);
         frameOverview(st.view ?? spec.view, false);
+      } else if (spread) {
+        // 一步讲了好几处，特写装不下：按这一步要的方向把几处连同体内线一起收进画面
+        engine?.focusRouteStation(stationIdx, null, motion);
+        frameSpread([...spread, ...(engine?.getInternalFramePoints() ?? [])], st.view ?? spec.view ?? 'front', motion.fly);
       } else {
-        engine?.focusRouteStation(stationIdx, routeStationViews[stationIdx] ?? null, { fly: opts.fly ?? true, trace: opts.trace ?? false });
+        engine?.focusRouteStation(stationIdx, closeup, motion);
       }
     } else if (stepFrame === 'tight' && atlasData) {
       // 会阴、长强不推特写，回落全身视角
@@ -625,7 +648,7 @@ export function mountMeridianArtifact(
       if (matched >= 0) tour = updateTour(tour, { type: 'SEEK', index: matched }, steps.length);
     }
 
-    engine?.setVisibleMeridians(visibleMeridians, currentMeridian);
+    engine?.setVisibleMeridians(visibleMeridians, currentMeridian, litMeridians);
     engine?.focusRouteStation(null, null);
     // 会阴、长强不推特写，停在全身视角里标出位置
     const wholeBody = pointId === 'CV1' || pointId === 'GV1';
@@ -640,9 +663,10 @@ export function mountMeridianArtifact(
     pauseTour();
     if (!visibleMeridians.includes(id)) visibleMeridians = [...visibleMeridians, id];
     currentMeridian = id;
+    litMeridians = [];
     selectedPointId = null;
     mode = 'meridian';
-    engine?.setVisibleMeridians(visibleMeridians, currentMeridian);
+    engine?.setVisibleMeridians(visibleMeridians, currentMeridian, litMeridians);
     engine?.focusRouteStation(null, null);
     engine?.focusPoint(null, side, { camera: false });
     engine?.setView(id === 'bl' || id === 'gv' ? 'back' : 'front', true);
@@ -866,7 +890,8 @@ export function mountMeridianArtifact(
         const eye = el('button', { type: 'button', class: `dx-ma-eye${on ? '' : ' is-off'}`, 'aria-label': `显示${m.name}`, 'aria-pressed': String(on) }, icon(on ? ICONS.eye : ICONS.eyeOff, 16));
         eye.addEventListener('click', () => {
           visibleMeridians = on ? visibleMeridians.filter((x) => x !== m.id) : [...visibleMeridians, m.id];
-          engine?.setVisibleMeridians(visibleMeridians, currentMeridian);
+          if (!on) litMeridians = [...litMeridians, m.id];
+          engine?.setVisibleMeridians(visibleMeridians, currentMeridian, litMeridians);
           renderDrawer();
           drawerBody.querySelector<HTMLElement>(`[aria-label="显示${m.name}"]`)?.focus({ preventScroll: true });
         });

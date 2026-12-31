@@ -1,6 +1,6 @@
 import type { AtlasData, SceneTheme, Side, ViewportInsets } from '../types.ts';
 import type { ProjectedCalloutItem } from './overlays.ts';
-import { computeCardPlacement, type ScreenBox } from './math.ts';
+import { computeCardPlacement, freeSpot, overlapArea, spreadLabels, type LabelSlot, type ScreenBox } from './math.ts';
 import { BLADDER_BRANCH_COLORS } from '../palette.ts';
 
 export interface ScreenPointInfo {
@@ -18,11 +18,12 @@ export interface Silhouette {
   right: number;
 }
 
-interface Placed {
+interface Placed extends LabelSlot {
   item: ProjectedCalloutItem;
-  y: number;
-  side: 'left' | 'right';
 }
+
+/** 画面窄、字又长，放不到落点旁边：字横在落点上，要挪到它上方或下方 */
+const covers = ({ item, x, width }: Placed) => item.screenX > x && item.screenX < x + width;
 
 interface CalloutDomEntry {
   /** 引线底下衬的一道纸色，压在肤色或铜面上也看得清 */
@@ -55,6 +56,7 @@ export class LabelsSystem {
   private calloutSides = new Map<string, 'left' | 'right'>();
   private calloutBoxes: ScreenBox[] = [];
   private cardBox: ScreenBox | null = null;
+  private branchBoxes: ScreenBox[] = [];
 
   private branchLabels: HTMLDivElement[] = [];
   private hoverBadge: HTMLDivElement;
@@ -66,7 +68,6 @@ export class LabelsSystem {
   private insets: ViewportInsets = { top: 0, right: 0, bottom: 0, left: 0 };
   private currentPointId: string | null = null;
   private currentSide: Side = 'left';
-  private currentMeridianId = '';
   private overview = false;
 
   constructor(
@@ -130,7 +131,7 @@ export class LabelsSystem {
     this.leaderLine.setAttribute('stroke', stroke);
     this.leaderDot.setAttribute('fill', stroke);
     if (this.currentPointId) {
-      this.setSelectedPoint(this.currentPointId, this.currentSide, this.currentMeridianId);
+      this.setSelectedPoint(this.currentPointId, this.currentSide);
     }
   }
 
@@ -142,10 +143,9 @@ export class LabelsSystem {
     this.insets = insets;
   }
 
-  public setSelectedPoint(pointId: string | null, side: Side, meridianId: string) {
+  public setSelectedPoint(pointId: string | null, side: Side) {
     this.currentPointId = pointId;
     this.currentSide = side;
-    this.currentMeridianId = meridianId;
 
     if (!pointId || !this.data.points[pointId]) {
       this.card.classList.add('hidden');
@@ -242,51 +242,12 @@ export class LabelsSystem {
 
     const minGap = compact ? 20 : 23;
     this.assignSides(visible.filter((it) => it.kind !== 'bracket'), silhouette?.axis ?? midX, minGap);
-    const leftCol: Placed[] = [];
-    const rightCol: Placed[] = [];
-    const above: Placed[] = [];
-    for (const item of visible) {
-      if (item.level) {
-        above.push({ item, y: item.screenY - 13, side: 'left' });
-        continue;
-      }
-      const side = this.calloutSides.get(item.id) ?? (item.screenX < midX ? 'left' : 'right');
-      const entry = { item, y: Math.max(safeTop, Math.min(safeBottom, item.screenY)), side };
-      if (side === 'left') leftCol.push(entry);
-      else rightCol.push(entry);
-    }
-
-    const relax = (col: Placed[]) => {
-      col.sort((a, b) => a.y - b.y);
-      for (let pass = 0; pass < 4; pass++) {
-        for (let i = 1; i < col.length; i++) {
-          const prev = col[i - 1]!;
-          const cur = col[i]!;
-          if (cur.y - prev.y < minGap) cur.y = prev.y + minGap;
-        }
-        if (col.length && col[col.length - 1]!.y > safeBottom) {
-          col[col.length - 1]!.y = safeBottom;
-          for (let i = col.length - 2; i >= 0; i--) {
-            if (col[i + 1]!.y - col[i]!.y < minGap) col[i]!.y = col[i + 1]!.y - minGap;
-          }
-        }
-        if (col.length && col[0]!.y < safeTop) col[0]!.y = safeTop;
-      }
-    };
-    relax(leftCol);
-    relax(rightCol);
-
-    const accentStroke = this.theme === 'light' ? '#b83227' : '#e8c66a';
-    const inkStroke = this.theme === 'light' ? '#5c6662' : '#96ada8';
-    const mutedStroke = this.theme === 'light' ? '#6f7a75' : '#8ea39f';
-    const paper = this.theme === 'light' ? '#fdfcf9' : '#0c1416';
-    const placed = [...leftCol, ...rightCol, ...above];
 
     // 先写字量宽，再定位置：同一列要一起决定放不放得到人形外面
     const columnWidth = { left: 0, right: 0 };
-    placed.forEach((p, i) => {
+    const placed = visible.map((it, i): Placed => {
       const dom = this.calloutPool[i]!;
-      const it = p.item;
+      const side = this.calloutSides.get(it.id) ?? (it.level || it.screenX < midX ? 'left' : 'right');
       dom.pointRef = it.pointRef;
       const nextClass = `dx-atlas-callout is-${it.kind}${it.rank ? ` is-${it.rank}` : ''}${it.pointRef ? ' is-clickable' : ''}`;
       if (dom.lastText !== it.text || dom.lastClass !== nextClass) {
@@ -294,52 +255,61 @@ export class LabelsSystem {
         dom.label.className = nextClass;
         dom.lastText = it.text;
         dom.lastClass = nextClass;
-        dom.cachedWidth = dom.label.offsetWidth || Math.min(120, it.text.length * 13 + 8);
+        dom.cachedWidth = 0;
       }
-      if (it.kind !== 'bracket') columnWidth[p.side] = Math.max(columnWidth[p.side], dom.cachedWidth ?? 0);
+      dom.cachedWidth ||= dom.label.offsetWidth;
+      const width = dom.cachedWidth || Math.min(120, it.text.length * 13 + 8);
+      if (it.kind !== 'bracket') columnWidth[side] = Math.max(columnWidth[side], width);
+      return { item: it, side, width, x: 0, y: it.screenY };
     });
+
     const margin = compact ? 8 : 18;
+    const lead = compact ? 22 : 34;
     const roomFor = {
       left: silhouette !== null && silhouette.left - margin - columnWidth.left >= safeLeft,
       right: silhouette !== null && silhouette.right + margin + columnWidth.right <= safeRight,
     };
+    const lowest = safeBottom - 16;
+    for (const p of placed) {
+      const { screenX, screenY, level, kind } = p.item;
+      const outside = silhouette && kind !== 'bracket' && roomFor[p.side];
+      if (level) p.x = Math.max(safeLeft, Math.min(safeRight - p.width, screenX - p.width / 2));
+      else if (p.side === 'left') p.x = outside ? silhouette.left - margin - p.width : Math.max(safeLeft, Math.min(screenX - lead - p.width, midX - p.width - 12));
+      else p.x = outside ? silhouette.right + margin : Math.min(safeRight - p.width, Math.max(screenX + lead, midX + 12));
 
-    this.calloutBoxes = [];
+      if (level) p.y -= 13;
+      else if (covers(p)) p.y += screenY - 20 < safeTop ? 20 : -20;
+      p.y = Math.max(safeTop, Math.min(lowest, p.y));
+    }
+    spreadLabels(placed.filter((p) => !p.item.level), minGap, safeTop, lowest);
+
+    const accentStroke = this.theme === 'light' ? '#b83227' : '#e8c66a';
+    const inkStroke = this.theme === 'light' ? '#5c6662' : '#96ada8';
+    const mutedStroke = this.theme === 'light' ? '#6f7a75' : '#8ea39f';
+    const paper = this.theme === 'light' ? '#fdfcf9' : '#0c1416';
+
+    this.calloutBoxes = placed.map(({ x, y, width }) => ({ x, y: y - 10, width, height: 20 }));
     placed.forEach((p, i) => {
       const dom = this.calloutPool[i]!;
-      const it = p.item;
+      const { item: it, x: lx, y: ly } = p;
       dom.label.style.opacity = '1';
       dom.label.style.pointerEvents = it.pointRef ? 'auto' : 'none';
-
-      const w = dom.cachedWidth || Math.min(120, it.text.length * 13 + 8);
-      const lead = compact ? 22 : 34;
-      const outside = silhouette && it.kind !== 'bracket' && roomFor[p.side];
-      let lx: number;
-      let anchorEndX: number;
-      if (it.level) {
-        lx = Math.max(safeLeft, Math.min(safeRight - w, it.screenX - w / 2));
-        anchorEndX = it.screenX;
-      } else if (p.side === 'left') {
-        lx = outside ? silhouette.left - margin - w : Math.max(safeLeft, Math.min(it.screenX - lead - w, midX - w - 12));
-        anchorEndX = lx + w + 4;
-      } else {
-        lx = outside ? silhouette.right + margin : Math.min(safeRight - w, Math.max(it.screenX + lead, midX + 12));
-        anchorEndX = lx - 4;
-      }
-      const ly = Math.max(safeTop, Math.min(safeBottom - 16, p.y));
       dom.label.style.transform = `translate3d(${lx}px, ${ly - 10}px, 0)`;
-      this.calloutBoxes.push({ x: lx, y: ly - 10, width: w, height: 20 });
+
+      const above = it.level || covers(p);
+      const anchorEndX = above ? it.screenX : p.side === 'left' ? lx + p.width + 4 : lx - 4;
+      const anchorEndY = above ? ly + Math.sign(it.screenY - ly) * 10 : ly;
 
       const stroke = it.kind === 'knot' || it.kind === 'bracket' ? accentStroke : it.kind === 'reference' ? mutedStroke : inkStroke;
-      const reach = Math.hypot(anchorEndX - it.screenX, ly - it.screenY) || 1;
+      const reach = Math.hypot(anchorEndX - it.screenX, anchorEndY - it.screenY) || 1;
       const inset = it.marked ? Math.min(9 / reach, 0.8) : 0;
       const x1 = String(it.screenX + (anchorEndX - it.screenX) * inset);
-      const y1 = String(it.screenY + (ly - it.screenY) * inset);
+      const y1 = String(it.screenY + (anchorEndY - it.screenY) * inset);
       for (const line of [dom.casing, dom.line]) {
         line.setAttribute('x1', x1);
         line.setAttribute('y1', y1);
         line.setAttribute('x2', String(anchorEndX));
-        line.setAttribute('y2', String(ly));
+        line.setAttribute('y2', String(anchorEndY));
       }
       dom.casing.setAttribute('stroke', paper);
       dom.casing.setAttribute('stroke-opacity', it.level || it.kind === 'reference' ? '0' : '0.4');
@@ -365,14 +335,13 @@ export class LabelsSystem {
 
   /** 画面上已经写了字的地方 */
   public get taken(): readonly ScreenBox[] {
-    return this.cardBox ? [...this.calloutBoxes, this.cardBox] : this.calloutBoxes;
+    return [...this.calloutBoxes, ...this.branchBoxes, ...(this.cardBox ? [this.cardBox] : [])];
   }
 
   public updatePositions(
     viewportW: number,
     viewportH: number,
     pointScreenMap: Map<string, ScreenPointInfo>,
-    branchPositions: Array<{ branch: 'inner' | 'outer'; screenX: number; screenY: number }>,
   ) {
     this.cardBox = null;
     if (this.currentPointId) {
@@ -409,28 +378,43 @@ export class LabelsSystem {
       this.leaderLine.setAttribute('stroke-opacity', '0');
       this.leaderDot.setAttribute('fill-opacity', '0');
     }
+  }
 
-    if (this.currentMeridianId === 'bl' && branchPositions.length > 0) {
-      while (this.branchLabels.length < branchPositions.length) {
-        const b = document.createElement('div');
-        b.className = 'dx-atlas-branch-badge';
-        this.container.append(b);
-        this.branchLabels.push(b);
-      }
-      const bColors = BLADDER_BRANCH_COLORS[this.theme];
-      branchPositions.forEach((bp, i) => {
-        const el = this.branchLabels[i]!;
-        el.textContent = bp.branch === 'inner' ? '内侧线' : '外侧线';
-        el.style.color = bColors[bp.branch];
-        el.style.transform = `translate3d(${bp.screenX}px, ${bp.screenY}px, 0) translate(-50%, -50%)`;
-        el.style.opacity = '0.9';
-      });
-      for (let i = branchPositions.length; i < this.branchLabels.length; i++) {
-        this.branchLabels[i]!.style.opacity = '0';
-      }
-    } else {
-      for (const el of this.branchLabels) el.style.opacity = '0';
+  /** 膀胱经两条侧线的名字写在线上：让开已经写了的字，能不压穴位就不压；没有空处就不写 */
+  public updateBranches(
+    branches: ReadonlyArray<{ branch: 'inner' | 'outer'; spots: readonly { x: number; y: number }[] }>,
+    viewportW: number,
+    viewportH: number,
+    pointScreenMap: Map<string, ScreenPointInfo>,
+  ) {
+    this.branchBoxes = [];
+    while (this.branchLabels.length < branches.length) {
+      const el = document.createElement('div');
+      el.className = 'dx-atlas-branch-badge';
+      this.container.append(el);
+      this.branchLabels.push(el);
     }
+    const viewport = { width: viewportW, height: viewportH };
+    const marks = !branches.length ? [] : [...pointScreenMap.values()]
+      .filter((p) => !p.isOccluded)
+      .map((p) => ({ x: p.screenX - 8, y: p.screenY - 8, width: 16, height: 16 }));
+    this.branchLabels.forEach((el, i) => {
+      const item = branches[i];
+      let box: ScreenBox | null = null;
+      if (item) {
+        const text = item.branch === 'inner' ? '内侧线' : '外侧线';
+        if (el.textContent !== text) el.textContent = text;
+        el.style.setProperty('--branch', BLADDER_BRANCH_COLORS[this.theme][item.branch]);
+        const size = { width: el.offsetWidth || 40, height: el.offsetHeight || 18 };
+        const find = (taken: readonly ScreenBox[]) => freeSpot(item.spots, size, viewport, this.insets, taken);
+        box = find([...this.taken, ...marks]) ?? find(this.taken);
+      }
+      if (box) {
+        this.branchBoxes.push(box);
+        el.style.transform = `translate3d(${box.x}px, ${box.y}px, 0)`;
+      }
+      el.style.opacity = box ? '1' : '0';
+    });
   }
 
   public updateRuler(
@@ -454,7 +438,10 @@ export class LabelsSystem {
     const left = this.insets.left + 12;
     const right = viewportW - this.insets.right - 12;
     const mid = (this.insets.top + (viewportH - this.insets.bottom)) / 2;
-    leftEl.style.top = rightEl.style.top = `${mid}px`;
+    // 正中那一行被引线注字占了，就两边一起上下挪开
+    const clear = (dy: number) => [left, right - 13].every((x) =>
+      this.taken.every((b) => overlapArea({ x, y: mid + dy - 9, width: 13, height: 18 }, b) === 0));
+    leftEl.style.top = rightEl.style.top = `${mid + ([0, 26, -26, 52, -52, 78, -78].find(clear) ?? 0)}px`;
     leftEl.textContent = facing === 'front' ? '右' : '左';
     rightEl.textContent = facing === 'front' ? '左' : '右';
     leftEl.style.transform = `translate3d(${left}px, -50%, 0)`;

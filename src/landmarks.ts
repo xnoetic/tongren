@@ -2,7 +2,8 @@
 // 体内深层关窍标为 cavity，隔着身体也画得出来，与 WHO 体表标准穴位严格区分并标注「文献空间示意」。
 
 import type { AtlasData, CameraView, RouteOverlay, RouteOverlayLink, RouteOverlayStation, Side, Vec3 } from './types.ts';
-import { sideIndex } from './query.ts';
+import { CAMERA_FOV } from './engine/math.ts';
+import { pointPosition, sideIndex } from './query.ts';
 
 export interface LandmarkDef {
   id: string;
@@ -284,6 +285,18 @@ export function resolveStepAnchor(
     };
   }
   return null;
+}
+
+/**
+ * 一步讲好几处、彼此又隔得远时，只对着第一处的特写会把别的都漏在画面外。
+ * 有穴位落在特写之外，就返回该一起收进画面的位置：特写对着的那一处与左右两侧的穴位；特写装得下则返回 null。
+ */
+export function pointsBeyondCloseup(data: AtlasData, closeup: CameraView, pointIds: readonly string[], side: Side): Vec3[] | null {
+  const distance = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const reach = distance(closeup.position, closeup.target) * Math.tan((CAMERA_FOV * Math.PI) / 360);
+  const points = pointIds.flatMap((id) => data.points[id] ?? []);
+  if (points.every((pt) => distance(pointPosition(pt, side), closeup.target) <= reach)) return null;
+  return [closeup.target, ...points.flatMap((pt) => pt.positions)];
 }
 
 /** 在两点之间生成平滑的 3D 弧线（体内关窍走内部平滑曲线，体表走略外拱曲线） */

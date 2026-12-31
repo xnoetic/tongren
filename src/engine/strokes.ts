@@ -123,6 +123,8 @@ export class Stroke {
   private readonly materials: Record<'edge' | 'line' | 'ghost', THREE.ShaderMaterial>;
   private readonly meshes: Record<'edge' | 'line' | 'ghost', THREE.Mesh>;
   private readonly geometry: THREE.BufferGeometry;
+  private look: StrokeLook | null = null;
+  private readonly veil = new THREE.Color();
 
   constructor(geometry: THREE.BufferGeometry, { length, radius, viewport, time, dash, order }: StrokeOptions) {
     this.geometry = geometry;
@@ -178,10 +180,20 @@ export class Stroke {
     this.meshes.edge.visible = !isLight && look.edge > 0;
 
     const veil = look.color.clone().lerp(new THREE.Color(isLight ? '#2f3a38' : '#9ff3e6'), isLight ? 0.35 : 0.45);
-    ghost.uniforms['uColor']!.value.copy(isLight ? veil : veil.multiplyScalar(0.18));
-    set(ghost, 'uAlpha', look.ghost);
+    this.veil.copy(isLight ? veil : veil.multiplyScalar(0.18));
     ghost.blending = isLight ? THREE.NormalBlending : THREE.AdditiveBlending;
-    this.meshes.ghost.visible = look.ghost > 0;
+    this.look = look;
+    this.setReveal(0);
+  }
+
+  /** 被身体挡住的一段画多清楚：0 是淡影，1 接近露在外面的样子 */
+  public setReveal(amount: number) {
+    if (!this.look) return;
+    const { color, ghost } = this.look;
+    const { uColor, uAlpha } = this.materials.ghost.uniforms;
+    uColor!.value.copy(this.veil).lerp(color, amount);
+    uAlpha!.value = ghost + (0.62 - ghost) * amount;
+    this.meshes.ghost.visible = uAlpha!.value > 0;
   }
 
   public dispose() {
