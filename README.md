@@ -110,3 +110,7 @@ npm run data:all
 dotnet build Tongren.slnx
 dotnet test Tongren.slnx
 ```
+
+## 许可
+
+代码和自己整理的数据用 [Apache-2.0](LICENSE)。人体模型、WHO 标准里的穴位定位文字、练习笔记原文、`assets/voice/` 的合成语音，以及打进 `dist/` 的 three.js 等库不在其中，出处和条款见 [NOTICE](NOTICE)。

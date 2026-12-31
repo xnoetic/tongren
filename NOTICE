@@ -1,0 +1,77 @@
+Tongren (铜人)
+Copyright 2026 The Tongren Authors
+
+The code and data written for this project are licensed under the Apache
+License, Version 2.0 (see LICENSE). The material below comes from elsewhere
+and is not covered by that license.
+
+- Human body model (assets/models/body.glb, dist/body.glb)
+  Derived from the Human Base Meshes Bundle v1.4.1 published by Blender, CC0 1.0.
+
+- WHO Standard Acupuncture Point Locations in the Western Pacific Region
+  (World Health Organization, 2008)
+  The codes, names and location descriptions of the 361 points in
+  source/atlas.yml and dist/atlas.json follow this publication. Rights in the
+  publication remain with WHO.
+
+- Practice notes (source/wake-routes.yml, dist/wake-routes.json)
+  The stops, route descriptions and note text are quoted verbatim from
+  practice notes dated January 2026. Rights in the notes remain with their
+  author.
+
+- Spoken audio (assets/voice/)
+  Synthesized with Microsoft Edge's online text-to-speech service (voice
+  zh-CN-XiaoxiaoNeural, through edge-tts). These files are subject to
+  Microsoft's terms; no license to them is granted here.
+
+- three.js (bundled in dist/meridian-viewer.mjs)
+  Copyright © 2010-2026 three.js authors
+  MIT License, text below
+
+- meshoptimizer decoder (bundled in dist/meridian-viewer.mjs)
+  Copyright (C) 2016-2026 Arseny Kapoulkine
+  MIT License, text below
+
+- postprocessing (bundled in dist/meridian-viewer.mjs)
+  Copyright © 2015 Raoul van Rüschen
+  zlib License, text below
+
+MIT License (three.js, meshoptimizer)
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+  THE SOFTWARE.
+
+zlib License (postprocessing)
+
+  This software is provided 'as-is', without any express or implied warranty. In
+  no event will the authors be held liable for any damages arising from the use of
+  this software.
+
+  Permission is granted to anyone to use this software for any purpose, including
+  commercial applications, and to alter it and redistribute it freely, subject to
+  the following restrictions:
+
+  1. The origin of this software must not be misrepresented; you must not claim
+     that you wrote the original software. If you use this software in a product,
+     an acknowledgment in the product documentation would be appreciated but is
+     not required.
+
+  2. Altered source versions must be plainly marked as such, and must not be
+     misrepresented as being the original software.
+
+  3. This notice may not be removed or altered from any source distribution.
