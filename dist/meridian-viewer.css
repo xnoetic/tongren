@@ -298,6 +298,8 @@ html:has(.dx-ma-dialog[open]) { background: var(--paper); }
 /* 画布带遮罩，自成一层；不抬高就压在画布底下 */
 .dx-atlas-route-label { z-index: 1; opacity: 0; transition: opacity 180ms ease; }
 .dx-atlas-route-label.visible { opacity: 1; }
+.dx-atlas-route-label > span { display: block; }
+.dx-atlas-route-label-note { font: 400 0.8125rem/1.4 var(--sans); }
 
 /* ---- 多标注引线（无底框，纸色描边托住，呼应古籍原图引线注字） ---- */
 .dx-atlas-callouts { position: absolute; inset: 0; pointer-events: none; }

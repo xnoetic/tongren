@@ -12,7 +12,7 @@ import { createTourState, updateTour, ringFraction } from '../../src/tour.ts';
 import { pitchForMeridian } from '../../src/audio/chime.ts';
 import { pitchFor, VoiceDebounceScheduler } from '../../src/audio/model.ts';
 import {
-  computeCardPlacement, computeViewOffset, facesCamera, freeSpot, nearestMarker, pickClosestPoint, placeLabel, spreadLabels,
+  computeCardPlacement, computeViewOffset, facesCamera, freeSpot, nearestMarker, pickClosestPoint, placeLabel, splitName, spreadLabels,
 } from '../../src/engine/math.ts';
 import { clearMeridians, MeridiansSystem } from '../../src/engine/meridians.ts';
 import { pointMeridians } from '../../src/engine/points.ts';
@@ -135,6 +135,14 @@ test('3D 拾取优先非遮挡穴位、卡片避让不出安全视口', () => {
   assert.deepEqual(place(), { x: 214, y: 156 });
   assert.deepEqual(place(upRight), { x: 214, y: 214 });
   assert.deepEqual(place(upRight, downRight), { x: 86, y: 156 });
+  // 靠右边写不下时换到左边；硬收回来会盖住落点上下的线
+  assert.deepEqual(
+    placeLabel({ x: 330, y: 200 }, { width: 100, height: 30 }, { width: 400, height: 400 }, { top: 0, right: 0, bottom: 0, left: 0 }),
+    { x: 216, y: 156 },
+  );
+  assert.deepEqual(splitName('下丹田（气海真室）'), { name: '下丹田', note: '气海真室' });
+  assert.deepEqual(splitName('足三里 (ST36)'), { name: '足三里', note: 'ST36' });
+  assert.deepEqual(splitName('尾闾关'), { name: '尾闾关', note: '' });
 
   // 正面看左右两处足三里一样远：名字挂在当前这一侧；转过去以后跟到近的那侧
   const leg = (x) => ({ position: [x, -1, 0.1], normal: [0, 0, 1], kind: 'point' });

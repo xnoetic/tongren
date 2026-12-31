@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { RouteOverlay, RouteOverlayMarker, SceneTheme, Vec3, ViewportInsets } from '../types.ts';
 import { INK_OUTPUT } from './ink.ts';
-import { easeInOutCubic, facesCamera, linksBetween, nearestMarker, placeLabel, traceDurationMs, type ScreenBox } from './math.ts';
+import { easeInOutCubic, facesCamera, linksBetween, nearestMarker, placeLabel, splitName, traceDurationMs, type ScreenBox } from './math.ts';
 import { StrandBundle, strandColor } from './strands.ts';
 import { spotsAlong, type XrayLayer } from './xray.ts';
 
@@ -85,7 +85,8 @@ export class RouteSystem {
   private insets: ViewportInsets = { top: 0, right: 0, bottom: 0, left: 0 };
 
   private label: HTMLDivElement;
-  private labelText: HTMLSpanElement;
+  private labelName = document.createElement('span');
+  private labelNote = document.createElement('span');
 
   private readonly viewportUniform = { value: new THREE.Vector2(900, 600) };
   private readonly timeUniform = { value: 0 };
@@ -115,9 +116,9 @@ export class RouteSystem {
     this.label.className = 'dx-atlas-route-label';
     this.label.setAttribute('aria-hidden', 'true');
 
-    this.labelText = document.createElement('span');
-    this.labelText.className = 'dx-atlas-route-label-name';
-    this.label.append(this.labelText);
+    this.labelName.className = 'dx-atlas-route-label-name';
+    this.labelNote.className = 'dx-atlas-route-label-note';
+    this.label.append(this.labelName, this.labelNote);
     container.append(this.label);
 
     this.setInk(initialInk);
@@ -204,7 +205,9 @@ export class RouteSystem {
     }
     const station = this.overlay?.stations[index];
     if (station) {
-      this.labelText.textContent = station.label;
+      const { name, note } = splitName(station.label);
+      this.labelName.textContent = name;
+      this.labelNote.textContent = note;
     }
     this.applyFocus();
   }

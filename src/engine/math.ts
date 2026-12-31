@@ -196,7 +196,13 @@ export function overlapArea(a: ScreenBox, b: ScreenBox): number {
   return Math.max(0, w) * Math.max(0, h);
 }
 
-/** 名字放在落点右上；那里已经有字或按钮，就依次试右下、左上、左下，都躲不开时取压得最少的一处 */
+/** 「下丹田（气海真室）」拆成名字和注，上下两行写：写成一长条时，窄画面里要往回收，会压住落点和经过的线 */
+export function splitName(label: string): { name: string; note: string } {
+  const [, name = label, note = ''] = /^(.+?)\s*[（(](.+)[）)]$/.exec(label) ?? [];
+  return { name, note };
+}
+
+/** 名字放在落点右上；那里已经有字或按钮，或者靠边写不下，就依次试右下、左上、左下，都躲不开时取压得最少的一处 */
 export function placeLabel(
   anchor: { x: number; y: number },
   size: { width: number; height: number },
@@ -213,11 +219,14 @@ export function placeLabel(
   const up = Math.max(minY, Math.min(anchor.y - 14 - size.height, maxY));
   const down = Math.max(minY, Math.min(anchor.y + 14, maxY));
 
-  // 贴边收回来时可能盖住落点本身，也算压着
+  // 贴边收回来时可能盖住落点本身，也算压着；左右收回来的那一截会盖住落点上下的线，同样算
   const boxes = [...taken, { x: anchor.x - 8, y: anchor.y - 8, width: 16, height: 16 }];
-  const overlap = (x: number, y: number) => boxes.reduce((sum, b) => sum + overlapArea({ x, y, ...size }, b), 0);
+  const cost = ({ x, y }: { x: number; y: number }) => boxes.reduce(
+    (sum, b) => sum + overlapArea({ x, y, ...size }, b),
+    Math.min(Math.abs(x - anchor.x - 14), Math.abs(x + size.width + 14 - anchor.x)) * size.height,
+  );
   return [{ x: right, y: up }, { x: right, y: down }, { x: left, y: up }, { x: left, y: down }]
-    .reduce((best, spot) => (overlap(spot.x, spot.y) < overlap(best.x, best.y) ? spot : best));
+    .reduce((best, spot) => (cost(spot) < cost(best) ? spot : best));
 }
 
 export interface LabelSlot {
