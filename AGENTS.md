@@ -38,3 +38,11 @@ npm run data:all
 ```
 
 提交说明里写实际跑过的命令与结果。
+
+## 下游联动升级（dengxia）
+
+`xnoetic/dengxia` 统一通过 git submodule（`vendor/tongren`）锁定并引用本仓库。
+
+- **每次更新 `tongren` 必须同步升级 `dengxia` 引用**：凡向 `tongren` 提交并推送更新（若改动 `src/`、`source/`、`assets/` 或构建脚本，须先更新随仓 `dist/` 预编译资产并完成上方全部验证），必须同步将 `dengxia` 的 `vendor/tongren` submodule 指针升级到 `tongren` 最新版本，不得让下游引用滞后。
+- **升级后必须校验**：升级 `dengxia` 的 `vendor/tongren` 后，按 `dengxia/AGENTS.md` 跑完构建与全部测试（含 `dotnet build src/Dengxia.Web`、`dotnet test tests/Dengxia.Web.Tests`、`node --test tests/Dengxia.Web.Tests/*.test.mjs` 等，重点核对 `MeridianArtifactTests` 与内嵌资产、协议解析及前端挂载），确保基于锁定的 `vendor/tongren` 可正常编译并通过测试。
+- **发现适配问题立即同步更新**：校验过程中若发现协议（`MeridianSpec`）、内嵌资产（`TongrenAssets`）、前端引擎/样式、浏览器兼容或构建适配问题，必须同步更新 `tongren` 与 `dengxia`（修复并验证推送 `tongren` 后，再次升级 `dengxia` 的 `vendor/tongren` 指针并复验全绿），不得留下带适配缺陷或未校验的升级。

@@ -55,22 +55,21 @@
 
 ## 在 .NET 10 宿主中引用（如灯下 `dengxia`）
 
-与 `xnoetic/suban` 保持同一条件引用模式——本地存在同级 `../tongren` 时直连源码热联调，云端构建回退到锁定版本的 `vendor/tongren` submodule：
+`xnoetic/dengxia` 统一通过公开仓库 `git submodule` 挂载到 `vendor/tongren` 锁定版本（与 `xnoetic/suban` 保持一致）：
+
+```bash
+git submodule add https://github.com/xnoetic/tongren.git vendor/tongren
+```
+
+宿主项目直接引用 submodule 内的 `Tongren.csproj`：
 
 ```xml
-<Choose>
-  <When Condition="Exists('..\..\..\tongren\dotnet\Tongren\Tongren.csproj') and '$(UseSubmoduleTongren)' != 'true'">
-    <ItemGroup>
-      <ProjectReference Include="..\..\..\tongren\dotnet\Tongren\Tongren.csproj" />
-    </ItemGroup>
-  </When>
-  <Otherwise>
-    <ItemGroup>
-      <ProjectReference Include="..\..\vendor\tongren\dotnet\Tongren\Tongren.csproj" />
-    </ItemGroup>
-  </Otherwise>
-</Choose>
+<ItemGroup>
+  <ProjectReference Include="..\..\vendor\tongren\dotnet\Tongren\Tongren.csproj" />
+</ItemGroup>
 ```
+
+克隆宿主仓库时须一并拉取 submodule（`git clone --recurse-submodules <repo>`，或克隆、新建 worktree 后执行 `git submodule update --init --recursive`）。
 
 通过 `TongrenAssets` 直接读取嵌入程序集的五大核心资产字节流（`ViewerJs`、`ViewerCss`、`AtlasJson`、`TcmJson`、`BodyGlb`），通过 `MeridianSpecParser.Parse(...)` 与 `MeridianSpecParser.TransformText(...)` 完成强类型协议校验与宿主简繁转换。
 
